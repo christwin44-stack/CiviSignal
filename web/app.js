@@ -1,0 +1,339 @@
+const STATUTS = {
+  recu: { libelle: "Reçu", couleur: "#6A8FB5" },
+  pris_en_charge: { libelle: "Pris en charge", couleur: "#D9A441" },
+  resolu: { libelle: "Résolu", couleur: "#4E9A7B" },
+  rejete: { libelle: "Rejeté", couleur: "#C4604F" },
+};
+const CENTRE = [6.8276, -5.2893];
+
+let carte = null;
+let groupe = null;
+let signalements = [];
+let selection = null;
+let premierChargement = true;
+
+const el = (id) => document.getElementById(id);
+
+function creer(balise, classe, texte) {
+  const noeud = document.createElement(balise);
+  if (classe) noeud.className = classe;
+  if (texte !== undefined) noeud.textContent = texte;
+  return noeud;
+}
+
+function formaterDate(brut) {
+  if (!brut) return "";
+  const date = new Date(brut);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+}
+
+function messageErreur(erreur) {
+  if (erreur instanceof TypeError) {
+    return "Impossible de joindre le serveur. Vérifie ta connexion.";
+  }
+  return erreur instanceof Error ? erreur.message : "Une erreur inattendue est survenue.";
+}
+
+async function api(chemin, options = {}) {
+  const entetes = { ...(options.headers || {}) };
+  const token = sessionStorage.getItem("token");
+  if (token) entetes["Authorization"] = "Bearer " + token;
+  if (options.body && !(options.body instanceof FormData)) {
+    entetes["Content-Type"] = "application/json";
+  }
+  const reponse = await fetch(chemin, { ...options, headers: entetes });
+  if (reponse.status === 401 && token) {
+    deconnecter();
+    throw new Error("Session expirée");
+  }
+  return reponse;
+}
+
+function deconnecter() {
+  sessionStorage.removeItem("token");
+  signalements = [];
+  selection = null;
+  el("vue-app").hidden = true;
+  el("vue-connexion").hidden = false;
+}
+
+function initCarte() {
+  if (carte) return;
+  if (!window.L) {
+    throw new Error("La carte n'a pas pu être chargée. Vérifie ta connexion puis actualise la page.");
+  }
+  carte = L.map("carte").setView(CENTRE, 13);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: "© OpenStreetMap",
+  }).addTo(carte);
+  groupe = L.layerGroup().addTo(carte);
+
+  const filtre = el("filtre-statut");
+  const choix = el("select-statut");
+  for (const [code, info] of Object.entries(STATUTS)) {
+    filtre.append(new Option(info.libelle, code));
+    choix.append(new Option(info.libelle, code));
+  }
+}
+
+function afficherResume() {
+  const conteneur = el("resume");
+  conteneur.replaceChildren();
+  for (const [code, info] of Object.entries(STATUTS)) {
+    const nombre = signalements.filter((s) => s.statut === code).length;
+    const bloc = creer("div", "resume-item");
+    const point = creer("span", "point");
+    point.style.backgroundColor = info.couleur;
+    bloc.append(point, creer("strong", "", String(nombre)), creer("span", "", info.libelle));
+    conteneur.append(bloc);
+  }
+}
+
+function afficherMarqueurs(visibles) {
+  groupe.clearLayers();
+  const points = [];
+  for (const s of visibles) {
+    if (s.latitude == null || s.longitude == null) continue;
+    const info = STATUTS[s.statut] || STATUTS.recu;
+    const choisi = s.id_signalement === selection;
+    const marqueur = L.circleMarker([s.latitude, s.longitude], {
+      radius: choisi ? 12 : 9,
+      color: choisi ? "#26302B" : "#FFFFFF",
+      weight: choisi ? 3 : 2,
+      fillColor: info.couleur,
+      fillOpacity: 1,
+    });
+    marqueur.bindTooltip(creer("span", "", info.libelle + " : " + s.description.slice(0, 40)));
+    marqueur.on("click", () => choisir(s.id_signalement));
+    marqueur.addTo(groupe);
+    points.push([s.latitude, s.longitude]);
+  }
+  return points;
+}
+
+function afficherListe() {
+  const filtre = el("filtre-statut").value;
+  const visibles = signalements.filter((s) => !filtre || s.statut === filtre);
+  const liste = el("liste");
+  liste.replaceChildren();
+  el("message-liste").textContent = visibles.length ? "" : "Aucun signalement à afficher.";
+
+  for (const s of visibles) {
+    const info = STATUTS[s.statut] || STATUTS.recu;
+    const bouton = creer("button", "element");
+    bouton.type = "button";
+    if (s.id_signalement === selection) bouton.setAttribute("aria-current", "true");
+
+    const point = creer("span", "point");
+    point.style.backgroundColor = info.couleur;
+    const meta = creer("span", "meta");
+    meta.append(point, creer("strong", "", info.libelle), creer("span", "", formaterDate(s.date_creation)));
+
+    bouton.append(creer("span", "element-texte", s.description), meta);
+    bouton.addEventListener("click", () => choisir(s.id_signalement));
+
+    const ligne = creer("li");
+    ligne.append(bouton);
+    liste.append(ligne);
+  }
+  return afficherMarqueurs(visibles);
+}
+
+function filtrerSignalements() {
+  const filtre = el("filtre-statut").value;
+  const selectionVisible = signalements.some(
+    (s) => s.id_signalement === selection && (!filtre || s.statut === filtre),
+  );
+  if (!selectionVisible) selection = null;
+  afficherListe();
+  afficherDetail();
+}
+
+function afficherDetail() {
+  const s = signalements.find((x) => x.id_signalement === selection);
+  const detail = el("detail");
+  if (!s) {
+    detail.hidden = true;
+    return;
+  }
+  const info = STATUTS[s.statut] || STATUTS.recu;
+  detail.hidden = false;
+  el("detail-titre").textContent = "Signalement n° " + s.id_signalement;
+  el("detail-statut-texte").textContent = info.libelle;
+  el("detail-point").style.backgroundColor = info.couleur;
+  el("detail-date").textContent = "Envoyé le " + formaterDate(s.date_creation);
+  el("detail-description").textContent = s.description;
+  el("detail-categorie").textContent = s.categorie_ia
+    ? "Catégorie proposée par l'IA : " + s.categorie_ia
+    : "Catégorie non déterminée";
+  el("detail-position").textContent =
+    s.latitude != null && s.longitude != null
+      ? "Position : " + s.latitude.toFixed(5) + " ; " + s.longitude.toFixed(5)
+      : "Position non renseignée";
+
+  const photo = el("detail-photo");
+  if (s.photo) {
+    photo.src = "/photos/" + encodeURIComponent(s.photo);
+    photo.hidden = false;
+  } else {
+    photo.hidden = true;
+    photo.removeAttribute("src");
+  }
+  el("select-statut").value = s.statut;
+  el("message-statut").textContent = "";
+}
+
+function choisir(id) {
+  selection = id;
+  afficherListe();
+  afficherDetail();
+  const s = signalements.find((x) => x.id_signalement === id);
+  if (s && s.latitude != null && s.longitude != null) {
+    carte.setView([s.latitude, s.longitude], Math.max(carte.getZoom(), 15));
+  }
+}
+
+async function charger() {
+  el("message-liste").textContent = "Chargement…";
+  try {
+    const reponse = await api("/signalements");
+    if (!reponse.ok) {
+      el("message-liste").textContent = reponse.status === 403
+        ? "Accès réservé aux agents et aux administrateurs."
+        : "Impossible de charger les signalements (code " + reponse.status + ").";
+      return;
+    }
+    const donnees = await reponse.json();
+    if (!Array.isArray(donnees)) {
+      throw new Error("Réponse invalide du serveur");
+    }
+    signalements = donnees;
+    const filtre = el("filtre-statut").value;
+    if (!signalements.some(
+      (s) => s.id_signalement === selection && (!filtre || s.statut === filtre),
+    )) selection = null;
+    afficherResume();
+    const points = afficherListe();
+    afficherDetail();
+    if (premierChargement && points.length > 0) {
+      carte.fitBounds(points, { padding: [40, 40], maxZoom: 16 });
+    }
+    premierChargement = false;
+  } catch (erreur) {
+    el("message-liste").textContent = messageErreur(erreur);
+  }
+}
+
+async function ouvrirApp() {
+  const reponse = await api("/moi");
+  if (!reponse.ok) {
+    throw new Error(reponse.status === 403
+      ? "Impossible de vérifier les droits de ce compte."
+      : "Profil indisponible (code " + reponse.status + ").");
+  }
+  const moi = await reponse.json();
+  if (!["agent", "administrateur"].includes(moi.role)) {
+    sessionStorage.removeItem("token");
+    return false;
+  }
+  el("nom-agent").textContent = moi.prenom + " " + moi.nom;
+  el("vue-connexion").hidden = true;
+  el("vue-app").hidden = false;
+  initCarte();
+  carte.invalidateSize();
+  await charger();
+  return true;
+}
+
+el("btn-afficher").addEventListener("click", () => {
+  const champ = el("mot-de-passe");
+  const visible = champ.type === "text";
+  champ.type = visible ? "password" : "text";
+  el("btn-afficher").textContent = visible ? "Afficher" : "Masquer";
+  el("btn-afficher").setAttribute("aria-pressed", String(!visible));
+});
+
+el("form-connexion").addEventListener("submit", async (evenement) => {
+  evenement.preventDefault();
+  const erreur = el("erreur-connexion");
+  const bouton = el("btn-connexion");
+  erreur.textContent = "";
+  bouton.disabled = true;
+  bouton.textContent = "Connexion…";
+  try {
+    const reponse = await fetch("/connexion", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: el("email").value.trim(),
+        mot_de_passe: el("mot-de-passe").value,
+      }),
+    });
+    if (!reponse.ok) {
+      erreur.textContent = reponse.status === 401
+        ? "Email ou mot de passe incorrect."
+        : "Connexion impossible (code " + reponse.status + ").";
+      return;
+    }
+    const donnees = await reponse.json();
+    sessionStorage.setItem("token", donnees.access_token);
+    const accepte = await ouvrirApp();
+    if (!accepte) erreur.textContent = "Cet espace est réservé aux agents et aux administrateurs.";
+  } catch (erreurConnexion) {
+    el("vue-app").hidden = true;
+    el("vue-connexion").hidden = false;
+    erreur.textContent = messageErreur(erreurConnexion);
+  } finally {
+    bouton.disabled = false;
+    bouton.textContent = "Se connecter";
+  }
+});
+
+el("form-statut").addEventListener("submit", async (evenement) => {
+  evenement.preventDefault();
+  const s = signalements.find((x) => x.id_signalement === selection);
+  if (!s) return;
+  const bouton = el("btn-statut");
+  const message = el("message-statut");
+  bouton.disabled = true;
+  message.textContent = "Enregistrement…";
+  try {
+    const reponse = await api("/signalements/" + s.id_signalement + "/statut", {
+      method: "PATCH",
+      body: JSON.stringify({ nouveau_statut: el("select-statut").value }),
+    });
+    if (reponse.ok) {
+      Object.assign(s, await reponse.json());
+      afficherResume();
+      afficherListe();
+      afficherDetail();
+      el("message-statut").textContent = "Statut enregistré.";
+    } else {
+      message.textContent = "Le statut n'a pas pu être enregistré (code " + reponse.status + ").";
+    }
+  } catch (e) {
+    message.textContent = messageErreur(e);
+  } finally {
+    bouton.disabled = false;
+  }
+});
+
+el("filtre-statut").addEventListener("change", filtrerSignalements);
+el("btn-actualiser").addEventListener("click", charger);
+el("btn-deconnexion").addEventListener("click", deconnecter);
+
+if (sessionStorage.getItem("token")) {
+  ouvrirApp().then((ok) => {
+    if (!ok) {
+      deconnecter();
+      el("erreur-connexion").textContent = "Cet espace est réservé aux agents et aux administrateurs.";
+    }
+  }).catch((erreur) => {
+    el("vue-app").hidden = true;
+    el("vue-connexion").hidden = false;
+    el("erreur-connexion").textContent = messageErreur(erreur);
+  });
+}

@@ -51,3 +51,12 @@ class ConnexionIn(BaseModel):
 class TokenOut(BaseModel):
     access_token: str
     token_type: str    
+
+class DemandeCode(BaseModel):
+    email: str
+
+
+class NouveauMotDePasse(BaseModel):
+    email: str
+    code: str
+    nouveau_mot_de_passe: str    

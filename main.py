@@ -1,6 +1,13 @@
+import uuid
+from pathlib import Path
+from fastapi import UploadFile, File
+from fastapi.staticfiles import StaticFiles
+import secrets
+from datetime import datetime, timedelta
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 import bcrypt
+import categorisation
 
 from database import get_db
 from securite import creer_token, utilisateur_connecte, agent_ou_admin
@@ -9,6 +16,21 @@ import schemas
 
 app = FastAPI(title="API Signalement citoyen")
 STATUTS_VALIDES = ["recu", "pris_en_charge", "resolu", "rejete"]
+
+DOSSIER_PHOTOS = Path("uploads")
+DOSSIER_PHOTOS.mkdir(exist_ok=True)
+app.mount("/photos", StaticFiles(directory=DOSSIER_PHOTOS), name="photos")
+app.mount("/agent", StaticFiles(directory="web", html=True), name="agent")
+
+TAILLE_MAX_PHOTO = 5 * 1024 * 1024
+
+
+def extension_image(contenu: bytes):
+    if contenu.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if contenu.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    return None
 
 
 
@@ -47,11 +69,21 @@ def creer_signalement(
     db: Session = Depends(get_db),
     utilisateur: models.Utilisateur = Depends(utilisateur_connecte),
 ):
+    code, confiance = categorisation.predire(donnees.description)
+    nom_categorie = categorisation.NOMS.get(code) if code else None
+    categorie = None
+    if nom_categorie:
+        categorie = db.query(models.Categorie).filter(
+            models.Categorie.nom_categorie == nom_categorie
+        ).first()
+
     signalement = models.Signalement(
         description=donnees.description,
         latitude=donnees.latitude,
         longitude=donnees.longitude,
         id_utilisateur=utilisateur.id_utilisateur,
+        categorie_ia=nom_categorie,
+        id_categorie=categorie.id_categorie if categorie else None,
     )
     db.add(signalement)
     db.commit()
@@ -60,7 +92,11 @@ def creer_signalement(
 
 
 @app.get("/signalements", response_model=list[schemas.SignalementOut])
-def lister_signalements(statut: str | None = None, db: Session = Depends(get_db)):
+def lister_signalements(
+    statut: str | None = None,
+    db: Session = Depends(get_db),
+    agent: models.Utilisateur = Depends(agent_ou_admin),
+):
     requete = db.query(models.Signalement)
     if statut:
         requete = requete.filter(models.Signalement.statut == statut)
@@ -68,7 +104,11 @@ def lister_signalements(statut: str | None = None, db: Session = Depends(get_db)
 
 
 @app.get("/signalements/{id_signalement}", response_model=schemas.SignalementOut)
-def voir_signalement(id_signalement: int, db: Session = Depends(get_db)):
+def voir_signalement(
+    id_signalement: int,
+    db: Session = Depends(get_db),
+    agent: models.Utilisateur = Depends(agent_ou_admin),
+):
     signalement = db.get(models.Signalement, id_signalement)
     if not signalement:
         raise HTTPException(status_code=404, detail="Signalement introuvable")
@@ -115,3 +155,100 @@ def connexion(donnees: schemas.ConnexionIn, db: Session = Depends(get_db)):
     ):
         raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
     return {"access_token": creer_token(utilisateur), "token_type": "bearer"}
+
+
+@app.get("/mes-signalements", response_model=list[schemas.SignalementOut])
+def mes_signalements(
+    db: Session = Depends(get_db),
+    utilisateur: models.Utilisateur = Depends(utilisateur_connecte),
+):
+    return (
+        db.query(models.Signalement)
+        .filter(models.Signalement.id_utilisateur == utilisateur.id_utilisateur)
+        .order_by(models.Signalement.date_creation.desc())
+        .all()
+    )    
+
+
+@app.post("/mot-de-passe/demande")
+def demander_code(donnees: schemas.DemandeCode, db: Session = Depends(get_db)):
+    utilisateur = db.query(models.Utilisateur).filter(
+        models.Utilisateur.email == donnees.email
+    ).first()
+    if utilisateur:
+        code = f"{secrets.randbelow(1000000):06d}"
+        db.query(models.CodeReinitialisation).filter(
+            models.CodeReinitialisation.id_utilisateur == utilisateur.id_utilisateur
+        ).delete()
+        db.add(models.CodeReinitialisation(
+            id_utilisateur=utilisateur.id_utilisateur,
+            code_chiffre=bcrypt.hashpw(code.encode(), bcrypt.gensalt()).decode(),
+            date_expiration=datetime.utcnow() + timedelta(minutes=15),
+        ))
+        db.commit()
+        print(f"[MODE DEMO] Code de réinitialisation pour {utilisateur.email} : {code}")
+    return {"message": "Si cet email existe, un code a été envoyé."}
+
+
+@app.post("/mot-de-passe/reinitialiser")
+def reinitialiser_mot_de_passe(donnees: schemas.NouveauMotDePasse, db: Session = Depends(get_db)):
+    if len(donnees.nouveau_mot_de_passe) < 8:
+        raise HTTPException(status_code=400, detail="Le mot de passe doit contenir au moins 8 caractères")
+
+    refus = HTTPException(status_code=400, detail="Code invalide ou expiré")
+    utilisateur = db.query(models.Utilisateur).filter(
+        models.Utilisateur.email == donnees.email
+    ).first()
+    if not utilisateur:
+        raise refus
+
+    enregistrement = db.query(models.CodeReinitialisation).filter(
+        models.CodeReinitialisation.id_utilisateur == utilisateur.id_utilisateur
+    ).first()
+    if (not enregistrement
+            or enregistrement.date_expiration < datetime.utcnow()
+            or enregistrement.essais >= 5):
+        raise refus
+
+    if not bcrypt.checkpw(donnees.code.encode(), enregistrement.code_chiffre.encode()):
+        enregistrement.essais += 1
+        db.commit()
+        raise refus
+
+    utilisateur.mot_de_passe = bcrypt.hashpw(
+        donnees.nouveau_mot_de_passe.encode(), bcrypt.gensalt()
+    ).decode()
+    db.delete(enregistrement)
+    db.commit()
+    return {"message": "Mot de passe modifié"}
+
+@app.post("/signalements/{id_signalement}/photo", response_model=schemas.SignalementOut)
+def ajouter_photo(
+    id_signalement: int,
+    fichier: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    utilisateur: models.Utilisateur = Depends(utilisateur_connecte),
+):
+    signalement = db.get(models.Signalement, id_signalement)
+    if not signalement:
+        raise HTTPException(status_code=404, detail="Signalement introuvable")
+    if signalement.id_utilisateur != utilisateur.id_utilisateur:
+        raise HTTPException(status_code=403, detail="Ce signalement n'est pas le tien")
+
+    contenu = fichier.file.read(TAILLE_MAX_PHOTO + 1)
+    if len(contenu) > TAILLE_MAX_PHOTO:
+        raise HTTPException(status_code=400, detail="Photo trop lourde (5 Mo maximum)")
+    extension = extension_image(contenu)
+    if extension is None:
+        raise HTTPException(status_code=400, detail="Format non accepté (JPEG ou PNG)")
+
+    nom = uuid.uuid4().hex + extension
+    (DOSSIER_PHOTOS / nom).write_bytes(contenu)
+    signalement.photo = nom
+    db.commit()
+    db.refresh(signalement)
+    return signalement
+
+@app.get("/moi", response_model=schemas.UtilisateurOut)
+def moi(utilisateur: models.Utilisateur = Depends(utilisateur_connecte)):
+    return utilisateur    

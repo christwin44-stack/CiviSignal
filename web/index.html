@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Espace agent · Signalement citoyen</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <section id="vue-connexion" class="connexion">
+    <div class="connexion-boite">
+      <h1>Espace agent</h1>
+      <p>Connecte-toi pour suivre et traiter les signalements des habitants.</p>
+
+      <form id="form-connexion" novalidate>
+        <div class="champ">
+          <label for="email">Adresse email</label>
+          <input id="email" type="email" autocomplete="username" required>
+        </div>
+
+        <div class="champ">
+          <label for="mot-de-passe">Mot de passe</label>
+          <div class="champ-mdp">
+            <input id="mot-de-passe" type="password" autocomplete="current-password" required>
+            <button id="btn-afficher" class="lien" type="button" aria-controls="mot-de-passe" aria-pressed="false">Afficher</button>
+          </div>
+        </div>
+
+        <p id="erreur-connexion" class="erreur" role="alert"></p>
+        <button id="btn-connexion" class="bouton plein" type="submit">Se connecter</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="vue-app" hidden>
+    <header class="entete">
+      <h1>Signalement citoyen · Agent</h1>
+      <div class="entete-droite">
+        <span id="nom-agent"></span>
+        <button id="btn-deconnexion" class="lien" type="button">Se déconnecter</button>
+      </div>
+    </header>
+
+    <main class="contenu">
+      <section class="panneau" aria-label="Liste des signalements">
+        <div id="resume" class="resume"></div>
+
+        <div class="filtres">
+          <div class="champ">
+            <label for="filtre-statut">Filtrer par statut</label>
+            <select id="filtre-statut">
+              <option value="">Tous les statuts</option>
+            </select>
+          </div>
+          <button id="btn-actualiser" class="bouton secondaire" type="button">Actualiser</button>
+        </div>
+
+        <p id="message-liste" class="message" role="status"></p>
+        <ul id="liste" class="liste"></ul>
+      </section>
+
+      <section class="zone-carte" aria-label="Carte et détail">
+        <div id="carte" role="region" aria-label="Carte des signalements"></div>
+
+        <article id="detail" class="detail" hidden>
+          <h2 id="detail-titre"></h2>
+          <p class="meta">
+            <span id="detail-point" class="point"></span>
+            <strong id="detail-statut-texte"></strong>
+            <span id="detail-date"></span>
+          </p>
+          <img id="detail-photo" alt="Photo jointe au signalement" hidden>
+          <p id="detail-description"></p>
+          <p id="detail-categorie" class="meta"></p>
+          <p id="detail-position" class="meta"></p>
+
+          <form id="form-statut" class="formulaire-statut">
+            <div class="champ">
+              <label for="select-statut">Changer le statut</label>
+              <select id="select-statut"></select>
+            </div>
+            <button id="btn-statut" class="bouton plein" type="submit">Enregistrer</button>
+          </form>
+          <p id="message-statut" class="message" role="status"></p>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -60,3 +60,11 @@ class HistoriqueStatut(Base):
     date_changement = Column(DateTime, server_default=func.now())
     id_signalement = Column(Integer, ForeignKey("signalement.id_signalement"), nullable=False)
     id_utilisateur = Column(Integer, ForeignKey("utilisateur.id_utilisateur"), nullable=False)
+
+class CodeReinitialisation(Base):
+    __tablename__ = "code_reinitialisation"
+    id_code = Column(Integer, primary_key=True)
+    id_utilisateur = Column(Integer, ForeignKey("utilisateur.id_utilisateur"), nullable=False)
+    code_chiffre = Column(String(255), nullable=False)
+    date_expiration = Column(DateTime, nullable=False)
+    essais = Column(Integer, nullable=False, default=0)    
