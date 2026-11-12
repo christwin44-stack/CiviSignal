@@ -36,60 +36,118 @@
 
   <div id="vue-app" hidden>
     <header class="entete">
-      <h1>Signalement citoyen · Agent</h1>
+      <div class="entete-gauche">
+        <h1>Signalement citoyen · Agent</h1>
+        <nav class="onglets" aria-label="Sections">
+          <button id="tab-signalements" class="onglet" type="button" aria-current="page">Signalements</button>
+          <button id="tab-tableau" class="onglet" type="button">Tableau de bord</button>
+        </nav>
+      </div>
       <div class="entete-droite">
         <span id="nom-agent"></span>
         <button id="btn-deconnexion" class="lien" type="button">Se déconnecter</button>
       </div>
     </header>
 
-    <main class="contenu">
-      <section class="panneau" aria-label="Liste des signalements">
-        <div id="resume" class="resume"></div>
+    <div id="onglet-signalements">
+      <main class="contenu">
+        <section class="panneau" aria-label="Liste des signalements">
+          <div id="resume" class="resume"></div>
 
-        <div class="filtres">
-          <div class="champ">
-            <label for="filtre-statut">Filtrer par statut</label>
-            <select id="filtre-statut">
-              <option value="">Tous les statuts</option>
-            </select>
-          </div>
-          <button id="btn-actualiser" class="bouton secondaire" type="button">Actualiser</button>
-        </div>
-
-        <p id="message-liste" class="message" role="status"></p>
-        <ul id="liste" class="liste"></ul>
-      </section>
-
-      <section class="zone-carte" aria-label="Carte et détail">
-        <div id="carte" role="region" aria-label="Carte des signalements"></div>
-
-        <article id="detail" class="detail" hidden>
-          <h2 id="detail-titre"></h2>
-          <p class="meta">
-            <span id="detail-point" class="point"></span>
-            <strong id="detail-statut-texte"></strong>
-            <span id="detail-date"></span>
-          </p>
-          <img id="detail-photo" alt="Photo jointe au signalement" hidden>
-          <p id="detail-description"></p>
-          <p id="detail-categorie" class="meta"></p>
-          <p id="detail-position" class="meta"></p>
-
-          <form id="form-statut" class="formulaire-statut">
+          <div class="filtres">
             <div class="champ">
-              <label for="select-statut">Changer le statut</label>
-              <select id="select-statut"></select>
+              <label for="filtre-statut">Filtrer par statut</label>
+              <select id="filtre-statut">
+                <option value="">Tous les statuts</option>
+              </select>
             </div>
-            <button id="btn-statut" class="bouton plein" type="submit">Enregistrer</button>
-          </form>
-          <p id="message-statut" class="message" role="status"></p>
-        </article>
-      </section>
+            <button id="btn-actualiser" class="bouton secondaire" type="button">Actualiser</button>
+          </div>
+
+          <p id="message-liste" class="message" role="status"></p>
+          <ul id="liste" class="liste"></ul>
+        </section>
+
+        <section class="zone-carte" aria-label="Carte et détail">
+          <div id="carte" role="region" aria-label="Carte des signalements"></div>
+
+          <article id="detail" class="detail" hidden>
+            <h2 id="detail-titre"></h2>
+            <p class="meta">
+              <span id="detail-point" class="point"></span>
+              <strong id="detail-statut-texte"></strong>
+              <span id="detail-date"></span>
+            </p>
+            <img id="detail-photo" alt="Photo jointe au signalement" hidden>
+            <p id="detail-description"></p>
+            <p id="detail-categorie" class="meta"></p>
+            <p id="detail-position" class="meta"></p>
+
+            <form id="form-statut" class="formulaire-statut">
+              <div class="champ">
+                <label for="select-statut">Changer le statut</label>
+                <select id="select-statut"></select>
+              </div>
+              <button id="btn-statut" class="bouton plein" type="submit">Enregistrer</button>
+            </form>
+            <p id="message-statut" class="message" role="status"></p>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <main id="onglet-tableau" class="tableau" hidden>
+      <h2 class="titre-page">Tableau de bord</h2>
+      <p id="message-tableau" class="message" role="status"></p>
+
+      <div class="indicateurs">
+        <div class="indicateur">
+          <span id="kpi-total" class="indicateur-valeur">–</span>
+          <span class="indicateur-nom">Signalements au total</span>
+        </div>
+        <div class="indicateur">
+          <span id="kpi-attente" class="indicateur-valeur">–</span>
+          <span class="indicateur-nom">En attente de traitement</span>
+        </div>
+        <div class="indicateur">
+          <span id="kpi-taux" class="indicateur-valeur">–</span>
+          <span class="indicateur-nom">Taux de résolution</span>
+        </div>
+        <div class="indicateur">
+          <span id="kpi-delai" class="indicateur-valeur">–</span>
+          <span class="indicateur-nom">Délai moyen de traitement</span>
+        </div>
+      </div>
+
+      <div class="graphiques">
+        <section class="graphe-carte" aria-labelledby="titre-categories">
+          <h2 id="titre-categories">Signalements par catégorie</h2>
+          <div class="graphe">
+            <canvas id="graph-categories" role="img" aria-label="Graphique en barres : nombre de signalements par catégorie. Les chiffres sont dans le tableau ci-dessous."></canvas>
+          </div>
+          <details>
+            <summary>Voir les chiffres</summary>
+            <table>
+              <caption class="cache">Nombre de signalements par catégorie</caption>
+              <thead><tr><th scope="col">Catégorie</th><th scope="col" class="nombre">Signalements</th></tr></thead>
+              <tbody id="table-categories"></tbody>
+            </table>
+          </details>
+        </section>
+
+        <section class="graphe-carte" aria-labelledby="titre-jours">
+          <h2 id="titre-jours">Évolution sur 30 jours</h2>
+          <div class="graphe">
+            <canvas id="graph-jours" role="img" aria-label="Graphique en barres : nombre de signalements par jour sur les 30 derniers jours."></canvas>
+          </div>
+          <p id="resume-jours" class="message"></p>
+        </section>
+      </div>
     </main>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

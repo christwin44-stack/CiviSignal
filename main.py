@@ -8,6 +8,8 @@ from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 import bcrypt
 import categorisation
+from sqlalchemy import func
+from datetime import date
 
 from database import get_db
 from securite import creer_token, utilisateur_connecte, agent_ou_admin
@@ -252,3 +254,55 @@ def ajouter_photo(
 @app.get("/moi", response_model=schemas.UtilisateurOut)
 def moi(utilisateur: models.Utilisateur = Depends(utilisateur_connecte)):
     return utilisateur    
+
+@app.get("/statistiques")
+def statistiques(
+    jours: int = 30,
+    db: Session = Depends(get_db),
+    agent: models.Utilisateur = Depends(agent_ou_admin),
+):
+    jours = max(1, min(jours, 365))
+    S = models.Signalement
+    H = models.HistoriqueStatut
+
+    total = db.query(func.count(S.id_signalement)).scalar()
+    par_statut = {
+        statut: n
+        for statut, n in db.query(S.statut, func.count(S.id_signalement)).group_by(S.statut).all()
+    }
+    resolus = par_statut.get("resolu", 0)
+    en_attente = par_statut.get("recu", 0) + par_statut.get("pris_en_charge", 0)
+
+    categorie = func.coalesce(S.categorie_ia, "Non classé")
+    nombre = func.count(S.id_signalement)
+    lignes = db.query(categorie, nombre).group_by(categorie).order_by(nombre.desc()).all()
+    par_categorie = [{"categorie": c, "nombre": n} for c, n in lignes]
+
+    debut = date.today() - timedelta(days=jours - 1)
+    jour = func.date(S.date_creation)
+    comptes = dict(
+        db.query(jour, nombre).filter(S.date_creation >= debut).group_by(jour).all()
+    )
+    par_jour = []
+    for i in range(jours):
+        d = debut + timedelta(days=i)
+        par_jour.append({"date": d.isoformat(), "nombre": comptes.get(d, 0)})
+
+    delai = (
+        db.query(func.avg(func.extract("epoch", H.date_changement - S.date_creation)) / 3600)
+        .select_from(H)
+        .join(S, S.id_signalement == H.id_signalement)
+        .filter(H.nouveau_statut == "resolu")
+        .scalar()
+    )
+
+    return {
+        "total": total,
+        "resolus": resolus,
+        "taux_resolution": round(100 * resolus / total) if total else 0,
+        "en_attente": en_attente,
+        "delai_moyen_heures": round(float(delai), 1) if delai is not None else None,
+        "par_statut": par_statut,
+        "par_categorie": par_categorie,
+        "par_jour": par_jour,
+    }

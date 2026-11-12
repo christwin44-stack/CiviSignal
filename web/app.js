@@ -337,3 +337,130 @@ if (sessionStorage.getItem("token")) {
     el("erreur-connexion").textContent = messageErreur(erreur);
   });
 }
+
+const COULEUR_GRAPHIQUE = "#2F6B57";
+const graphiques = {};
+const sansAnimation = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function afficherOnglet(nom) {
+  const tableau = nom === "tableau";
+  el("onglet-signalements").hidden = tableau;
+  el("onglet-tableau").hidden = !tableau;
+  const actif = tableau ? "tab-tableau" : "tab-signalements";
+  const inactif = tableau ? "tab-signalements" : "tab-tableau";
+  el(actif).setAttribute("aria-current", "page");
+  el(inactif).removeAttribute("aria-current");
+  if (tableau) {
+    chargerTableau();
+  } else if (carte) {
+    carte.invalidateSize();
+  }
+}
+
+function formaterDelai(heures) {
+  if (heures == null) return "–";
+  if (heures < 48) return Math.round(heures) + " h";
+  return (heures / 24).toFixed(1).replace(".", ",") + " jours";
+}
+
+function dessiner(idCanvas, config) {
+  if (graphiques[idCanvas]) graphiques[idCanvas].destroy();
+  graphiques[idCanvas] = new Chart(el(idCanvas), config);
+}
+
+function afficherIndicateurs(stats) {
+  el("kpi-total").textContent = stats.total;
+  el("kpi-attente").textContent = stats.en_attente;
+  el("kpi-taux").textContent = stats.taux_resolution + " %";
+  el("kpi-delai").textContent = formaterDelai(stats.delai_moyen_heures);
+}
+
+function dessinerCategories(lignes) {
+  dessiner("graph-categories", {
+    type: "bar",
+    data: {
+      labels: lignes.map((l) => l.categorie),
+      datasets: [{
+        label: "Signalements",
+        data: lignes.map((l) => l.nombre),
+        backgroundColor: COULEUR_GRAPHIQUE,
+        borderRadius: 4,
+      }],
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: !sansAnimation,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: { precision: 0 },
+          title: { display: true, text: "Nombre de signalements" },
+        },
+      },
+    },
+  });
+
+  const corps = el("table-categories");
+  corps.replaceChildren();
+  for (const l of lignes) {
+    const ligne = creer("tr");
+    ligne.append(creer("td", "", l.categorie), creer("td", "nombre", String(l.nombre)));
+    corps.append(ligne);
+  }
+}
+
+function dessinerJours(jours) {
+  dessiner("graph-jours", {
+    type: "bar",
+    data: {
+      labels: jours.map((j) => j.date.slice(8, 10) + "/" + j.date.slice(5, 7)),
+      datasets: [{
+        label: "Signalements",
+        data: jours.map((j) => j.nombre),
+        backgroundColor: COULEUR_GRAPHIQUE,
+        borderRadius: 3,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: !sansAnimation,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: { precision: 0 },
+          title: { display: true, text: "Signalements par jour" },
+        },
+        x: { ticks: { maxTicksLimit: 10 } },
+      },
+    },
+  });
+  const total = jours.reduce((somme, j) => somme + j.nombre, 0);
+  el("resume-jours").textContent = total + " signalement(s) sur les " + jours.length + " derniers jours.";
+}
+
+async function chargerTableau() {
+  const message = el("message-tableau");
+  message.textContent = "Chargement…";
+  try {
+    const reponse = await api("/statistiques?jours=30");
+    if (!reponse.ok) {
+      message.textContent = "Impossible de charger les statistiques (code " + reponse.status + ").";
+      return;
+    }
+    const stats = await reponse.json();
+    message.textContent = "";
+    afficherIndicateurs(stats);
+    dessinerCategories(stats.par_categorie);
+    dessinerJours(stats.par_jour);
+  } catch (erreur) {
+    message.textContent = "Impossible de joindre le serveur. Vérifie ta connexion.";
+  }
+}
+
+el("tab-signalements").addEventListener("click", () => afficherOnglet("signalements"));
+el("tab-tableau").addEventListener("click", () => afficherOnglet("tableau"));
