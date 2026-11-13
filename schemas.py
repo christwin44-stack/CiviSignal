@@ -35,6 +35,7 @@ class SignalementOut(BaseModel):
     date_creation: datetime | None = None
     statut: str
     categorie_ia: str | None = None
+    id_categorie: int | None = None
     id_utilisateur: int
 
     model_config = {"from_attributes": True}    
@@ -59,4 +60,27 @@ class DemandeCode(BaseModel):
 class NouveauMotDePasse(BaseModel):
     email: str
     code: str
-    nouveau_mot_de_passe: str    
+    nouveau_mot_de_passe: str 
+
+
+class CategorieOut(BaseModel):
+    id_categorie: int
+    nom_categorie: str
+
+    model_config = {"from_attributes": True}
+
+
+class CategorieUpdate(BaseModel):
+    id_categorie: int
+
+
+class CommentaireCreate(BaseModel):
+    texte: str
+
+
+class CommentaireOut(BaseModel):
+    id_commentaire: int
+    texte: str
+    date_commentaire: datetime | None = None
+    id_utilisateur: int
+    auteur: str   

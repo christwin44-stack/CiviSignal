@@ -244,6 +244,7 @@ async function ouvrirApp() {
   el("vue-app").hidden = false;
   initCarte();
   carte.invalidateSize();
+  await chargerCategories();
   await charger();
   return true;
 }
@@ -311,6 +312,10 @@ el("form-statut").addEventListener("submit", async (evenement) => {
       afficherListe();
       afficherDetail();
       el("message-statut").textContent = "Statut enregistré.";
+      el("select-categorie").value = s.id_categorie != null ? String(s.id_categorie) : "";
+      el("message-categorie").textContent = "";
+      el("message-commentaire").textContent = "";
+      chargerCommentaires(s.id_signalement);
     } else {
       message.textContent = "Le statut n'a pas pu être enregistré (code " + reponse.status + ").";
     }
@@ -464,3 +469,110 @@ async function chargerTableau() {
 
 el("tab-signalements").addEventListener("click", () => afficherOnglet("signalements"));
 el("tab-tableau").addEventListener("click", () => afficherOnglet("tableau"));
+
+let categories = [];
+
+async function chargerCategories() {
+  const reponse = await api("/categories");
+  if (!reponse.ok) return;
+  categories = await reponse.json();
+  const select = el("select-categorie");
+  select.replaceChildren();
+  select.append(new Option("Non classé", ""));
+  for (const c of categories) {
+    select.append(new Option(c.nom_categorie, String(c.id_categorie)));
+  }
+}
+
+async function chargerCommentaires(id) {
+  const liste = el("liste-commentaires");
+  const vide = el("vide-commentaires");
+  try {
+    const reponse = await api("/signalements/" + id + "/commentaires");
+    if (selection !== id) return;
+    liste.replaceChildren();
+    if (!reponse.ok) {
+      vide.textContent = "Impossible de charger les commentaires.";
+      vide.hidden = false;
+      return;
+    }
+    const commentaires = await reponse.json();
+    vide.textContent = "Aucun commentaire pour le moment.";
+    vide.hidden = commentaires.length > 0;
+    for (const c of commentaires) {
+      const item = creer("li", "commentaire");
+      item.append(
+        creer("p", "", c.texte),
+        creer("p", "meta", c.auteur + " · " + formaterDate(c.date_commentaire))
+      );
+      liste.append(item);
+    }
+  } catch (erreur) {
+    vide.textContent = "Impossible de joindre le serveur.";
+    vide.hidden = false;
+  }
+}
+
+el("form-categorie").addEventListener("submit", async (evenement) => {
+  evenement.preventDefault();
+  const s = signalements.find((x) => x.id_signalement === selection);
+  if (!s) return;
+  const message = el("message-categorie");
+  const choix = el("select-categorie").value;
+  if (choix === "") {
+    message.textContent = "Choisis une catégorie dans la liste.";
+    return;
+  }
+  const bouton = el("btn-categorie");
+  bouton.disabled = true;
+  message.textContent = "Enregistrement…";
+  try {
+    const reponse = await api("/signalements/" + s.id_signalement + "/categorie", {
+      method: "PATCH",
+      body: JSON.stringify({ id_categorie: Number(choix) }),
+    });
+    if (reponse.ok) {
+      Object.assign(s, await reponse.json());
+      message.textContent = "Catégorie enregistrée.";
+    } else {
+      message.textContent = "La catégorie n'a pas pu être enregistrée (code " + reponse.status + ").";
+    }
+  } catch (erreur) {
+    message.textContent = "Impossible de joindre le serveur.";
+  } finally {
+    bouton.disabled = false;
+  }
+});
+
+el("form-commentaire").addEventListener("submit", async (evenement) => {
+  evenement.preventDefault();
+  const s = signalements.find((x) => x.id_signalement === selection);
+  if (!s) return;
+  const champ = el("texte-commentaire");
+  const message = el("message-commentaire");
+  const texte = champ.value.trim();
+  if (!texte) {
+    message.textContent = "Écris un commentaire avant de publier.";
+    return;
+  }
+  const bouton = el("btn-commentaire");
+  bouton.disabled = true;
+  message.textContent = "Publication…";
+  try {
+    const reponse = await api("/signalements/" + s.id_signalement + "/commentaires", {
+      method: "POST",
+      body: JSON.stringify({ texte }),
+    });
+    if (reponse.ok) {
+      champ.value = "";
+      message.textContent = "Commentaire publié.";
+      chargerCommentaires(s.id_signalement);
+    } else {
+      message.textContent = "Le commentaire n'a pas pu être publié (code " + reponse.status + ").";
+    }
+  } catch (erreur) {
+    message.textContent = "Impossible de joindre le serveur.";
+  } finally {
+    bouton.disabled = false;
+  }
+});

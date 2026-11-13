@@ -306,3 +306,90 @@ def statistiques(
         "par_categorie": par_categorie,
         "par_jour": par_jour,
     }
+
+@app.get("/categories", response_model=list[schemas.CategorieOut])
+def lister_categories(
+    db: Session = Depends(get_db),
+    agent: models.Utilisateur = Depends(agent_ou_admin),
+):
+    return db.query(models.Categorie).order_by(models.Categorie.id_categorie).all()
+
+
+@app.patch("/signalements/{id_signalement}/categorie", response_model=schemas.SignalementOut)
+def corriger_categorie(
+    id_signalement: int,
+    donnees: schemas.CategorieUpdate,
+    db: Session = Depends(get_db),
+    agent: models.Utilisateur = Depends(agent_ou_admin),
+):
+    signalement = db.get(models.Signalement, id_signalement)
+    if not signalement:
+        raise HTTPException(status_code=404, detail="Signalement introuvable")
+    categorie = db.get(models.Categorie, donnees.id_categorie)
+    if not categorie:
+        raise HTTPException(status_code=404, detail="Catégorie introuvable")
+
+    signalement.id_categorie = categorie.id_categorie
+    db.commit()
+    db.refresh(signalement)
+    return signalement
+
+
+@app.get("/signalements/{id_signalement}/commentaires", response_model=list[schemas.CommentaireOut])
+def lister_commentaires(
+    id_signalement: int,
+    db: Session = Depends(get_db),
+    agent: models.Utilisateur = Depends(agent_ou_admin),
+):
+    if not db.get(models.Signalement, id_signalement):
+        raise HTTPException(status_code=404, detail="Signalement introuvable")
+
+    lignes = (
+        db.query(models.Commentaire, models.Utilisateur)
+        .join(models.Utilisateur, models.Utilisateur.id_utilisateur == models.Commentaire.id_utilisateur)
+        .filter(models.Commentaire.id_signalement == id_signalement)
+        .order_by(models.Commentaire.date_commentaire.asc())
+        .all()
+    )
+    return [
+        schemas.CommentaireOut(
+            id_commentaire=c.id_commentaire,
+            texte=c.texte,
+            date_commentaire=c.date_commentaire,
+            id_utilisateur=c.id_utilisateur,
+            auteur=u.prenom + " " + u.nom,
+        )
+        for c, u in lignes
+    ]
+
+
+@app.post("/signalements/{id_signalement}/commentaires", response_model=schemas.CommentaireOut)
+def ajouter_commentaire(
+    id_signalement: int,
+    donnees: schemas.CommentaireCreate,
+    db: Session = Depends(get_db),
+    agent: models.Utilisateur = Depends(agent_ou_admin),
+):
+    if not db.get(models.Signalement, id_signalement):
+        raise HTTPException(status_code=404, detail="Signalement introuvable")
+    texte = donnees.texte.strip()
+    if not texte:
+        raise HTTPException(status_code=400, detail="Le commentaire est vide")
+    if len(texte) > 500:
+        raise HTTPException(status_code=400, detail="Commentaire trop long (500 caractères maximum)")
+
+    commentaire = models.Commentaire(
+        texte=texte,
+        id_utilisateur=agent.id_utilisateur,
+        id_signalement=id_signalement,
+    )
+    db.add(commentaire)
+    db.commit()
+    db.refresh(commentaire)
+    return schemas.CommentaireOut(
+        id_commentaire=commentaire.id_commentaire,
+        texte=commentaire.texte,
+        date_commentaire=commentaire.date_commentaire,
+        id_utilisateur=commentaire.id_utilisateur,
+        auteur=agent.prenom + " " + agent.nom,
+    )

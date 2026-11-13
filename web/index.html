@@ -80,7 +80,16 @@
             </p>
             <img id="detail-photo" alt="Photo jointe au signalement" hidden>
             <p id="detail-description"></p>
-            <p id="detail-categorie" class="meta"></p>
+                        <p id="detail-categorie" class="meta"></p>
+
+            <form id="form-categorie" class="formulaire-statut">
+              <div class="champ">
+                <label for="select-categorie">Catégorie retenue</label>
+                <select id="select-categorie"></select>
+              </div>
+              <button id="btn-categorie" class="bouton secondaire" type="submit">Corriger la catégorie</button>
+            </form>
+            <p id="message-categorie" class="message" role="status"></p>
             <p id="detail-position" class="meta"></p>
 
             <form id="form-statut" class="formulaire-statut">
@@ -91,6 +100,19 @@
               <button id="btn-statut" class="bouton plein" type="submit">Enregistrer</button>
             </form>
             <p id="message-statut" class="message" role="status"></p>
+              <section class="commentaires" aria-labelledby="titre-commentaires">
+              <h3 id="titre-commentaires">Commentaires</h3>
+              <ul id="liste-commentaires" class="liste-commentaires"></ul>
+              <p id="vide-commentaires" class="message" hidden>Aucun commentaire pour le moment.</p>
+              <form id="form-commentaire">
+                <div class="champ">
+                  <label for="texte-commentaire">Ajouter un commentaire</label>
+                  <textarea id="texte-commentaire" rows="3" maxlength="500"></textarea>
+                </div>
+                <button id="btn-commentaire" class="bouton plein" type="submit">Publier</button>
+              </form>
+              <p id="message-commentaire" class="message" role="status"></p>
+            </section>
           </article>
         </section>
       </main>

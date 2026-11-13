@@ -157,3 +157,21 @@ summary { display: flex; align-items: center; min-height: 44px; color: var(--pri
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--bord); }
 th.nombre, td.nombre { text-align: right; }
+
+.champ textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--bord-fort);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--texte);
+  font: inherit;
+  resize: vertical;
+}
+
+.commentaires { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--bord); }
+.commentaires h3 { margin: 0 0 8px; font-size: 1.0625rem; }
+.liste-commentaires { list-style: none; margin: 0 0 12px; padding: 0; }
+.commentaire { margin-bottom: 8px; padding: 10px 14px; background: #F3EFE6; border-radius: 10px; }
+.commentaire p { margin: 0; }
+.commentaire .meta { margin-top: 4px; }
