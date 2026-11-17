@@ -6,8 +6,17 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 import models
+import os
+from dotenv import load_dotenv
 
-SECRET_KEY = "fb30c38e6cda636015e87a2167046863d0119e184c68a9f7cbe22ef2a8021cd5"
+import time
+from collections import defaultdict
+
+load_dotenv()
+
+SECRET_KEY = os.environ.get("SECRET_KEY", "")
+if len(SECRET_KEY) < 32:
+    raise RuntimeError("SECRET_KEY est absente ou trop courte (32 caractères minimum). Vérifie ton fichier .env.")
 ALGORITHME = "HS256"
 DUREE_HEURES = 24
 
@@ -38,3 +47,21 @@ def agent_ou_admin(utilisateur=Depends(utilisateur_connecte)):
     if utilisateur.role not in ("agent", "administrateur"):
         raise HTTPException(status_code=403, detail="Accès réservé aux agents et administrateurs")
     return utilisateur
+
+ECHECS = defaultdict(list)
+MAX_ECHECS = 5
+FENETRE_SECONDES = 15 * 60
+
+
+def trop_de_tentatives(cle: str) -> bool:
+    maintenant = time.time()
+    ECHECS[cle] = [t for t in ECHECS[cle] if maintenant - t < FENETRE_SECONDES]
+    return len(ECHECS[cle]) >= MAX_ECHECS
+
+
+def noter_echec(cle: str) -> None:
+    ECHECS[cle].append(time.time())
+
+
+def effacer_echecs(cle: str) -> None:
+    ECHECS.pop(cle, None)

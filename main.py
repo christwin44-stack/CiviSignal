@@ -12,7 +12,10 @@ from sqlalchemy import func
 from datetime import date
 
 from database import get_db
-from securite import creer_token, utilisateur_connecte, agent_ou_admin
+from securite import (
+    creer_token, utilisateur_connecte, agent_ou_admin,
+    trop_de_tentatives, noter_echec, effacer_echecs,
+)
 import models
 import schemas
 
@@ -43,6 +46,14 @@ def accueil():
 
 @app.post("/utilisateurs", response_model=schemas.UtilisateurOut)
 def creer_utilisateur(donnees: schemas.UtilisateurCreate, db: Session = Depends(get_db)):
+    if len(donnees.mot_de_passe) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="Le mot de passe doit contenir au moins 8 caractères",
+        )
+    if "@" not in donnees.email or len(donnees.email) < 5:
+        raise HTTPException(status_code=400, detail="Adresse email invalide")
+
     existant = db.query(models.Utilisateur).filter(
         models.Utilisateur.email == donnees.email
     ).first()
@@ -65,6 +76,8 @@ def creer_utilisateur(donnees: schemas.UtilisateurCreate, db: Session = Depends(
     db.commit()
     db.refresh(utilisateur)
     return utilisateur
+
+
 @app.post("/signalements", response_model=schemas.SignalementOut)
 def creer_signalement(
     donnees: schemas.SignalementCreate,
@@ -149,13 +162,23 @@ def changer_statut(
 
 @app.post("/connexion", response_model=schemas.TokenOut)
 def connexion(donnees: schemas.ConnexionIn, db: Session = Depends(get_db)):
+    cle = donnees.email.strip().lower()
+    if trop_de_tentatives(cle):
+        raise HTTPException(
+            status_code=429,
+            detail="Trop de tentatives. Réessaie dans 15 minutes.",
+        )
+
     utilisateur = db.query(models.Utilisateur).filter(
         models.Utilisateur.email == donnees.email
     ).first()
     if not utilisateur or not bcrypt.checkpw(
         donnees.mot_de_passe.encode(), utilisateur.mot_de_passe.encode()
     ):
+        noter_echec(cle)
         raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
+
+    effacer_echecs(cle)
     return {"access_token": creer_token(utilisateur), "token_type": "bearer"}
 
 

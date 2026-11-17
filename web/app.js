@@ -274,9 +274,10 @@ el("form-connexion").addEventListener("submit", async (evenement) => {
       }),
     });
     if (!reponse.ok) {
-      erreur.textContent = reponse.status === 401
-        ? "Email ou mot de passe incorrect."
-        : "Connexion impossible (code " + reponse.status + ").";
+            erreur.textContent = reponse.status === 429
+        ? "Trop de tentatives. Réessaie dans 10 minutes."
+        : "Email ou mot de passe incorrect.";
+         "Connexion impossible (code " + reponse.status + ").";
       return;
     }
     const donnees = await reponse.json();
