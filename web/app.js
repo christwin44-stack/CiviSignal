@@ -71,6 +71,15 @@ function initCarte() {
   }).addTo(carte);
   groupe = L.layerGroup().addTo(carte);
 
+  const legende = el("legende");
+  for (const info of Object.values(STATUTS)) {
+    const ligne = creer("div", "legende-ligne");
+    const point = creer("span", "point");
+    point.style.backgroundColor = info.couleur;
+    ligne.append(point, creer("span", "", info.libelle));
+    legende.append(ligne);
+  }
+
   const filtre = el("filtre-statut");
   const choix = el("select-statut");
   for (const [code, info] of Object.entries(STATUTS)) {
@@ -131,6 +140,7 @@ function afficherListe() {
     point.style.backgroundColor = info.couleur;
     const meta = creer("span", "meta");
     meta.append(point, creer("strong", "", info.libelle), creer("span", "", formaterDate(s.date_creation)));
+    if (s.categorie_ia) meta.append(creer("span", "categorie", s.categorie_ia));
 
     bouton.append(creer("span", "element-texte", s.description), meta);
     bouton.addEventListener("click", () => choisir(s.id_signalement));

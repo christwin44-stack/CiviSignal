@@ -4,40 +4,54 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Espace agent · Signalement citoyen</title>
+  <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <section id="vue-connexion" class="connexion">
-    <div class="connexion-boite">
-      <h1>Espace agent</h1>
-      <p>Connecte-toi pour suivre et traiter les signalements des habitants.</p>
+    <section id="vue-connexion" class="connexion">
+    <aside class="connexion-visuel">
+      <img src="logo.svg" alt="" width="56" height="56">
+      <p class="connexion-nom">Signal'Yakro</p>
+      <p class="connexion-texte">Les problèmes de voirie et d'insalubrité de Yamoussoukro, signalés et suivis au même endroit.</p>
+    </aside>
 
-      <form id="form-connexion" novalidate>
-        <div class="champ">
-          <label for="email">Adresse email</label>
-          <input id="email" type="email" autocomplete="username" required>
-        </div>
+    <div class="connexion-formulaire">
+      <div class="connexion-boite">
+        <h1>Espace agent</h1>
+        <p>Connecte-toi pour suivre et traiter les signalements des habitants.</p>
 
-        <div class="champ">
-          <label for="mot-de-passe">Mot de passe</label>
-          <div class="champ-mdp">
-            <input id="mot-de-passe" type="password" autocomplete="current-password" required>
-            <button id="btn-afficher" class="lien" type="button" aria-controls="mot-de-passe" aria-pressed="false">Afficher</button>
+        <form id="form-connexion" novalidate>
+          <div class="champ">
+            <label for="email">Adresse email</label>
+            <input id="email" type="email" autocomplete="username" required>
           </div>
-        </div>
 
-        <p id="erreur-connexion" class="erreur" role="alert"></p>
-        <button id="btn-connexion" class="bouton plein" type="submit">Se connecter</button>
-      </form>
+          <div class="champ">
+            <label for="mot-de-passe">Mot de passe</label>
+            <div class="champ-mdp">
+              <input id="mot-de-passe" type="password" autocomplete="current-password" required>
+              <button id="btn-afficher" class="lien" type="button" aria-controls="mot-de-passe" aria-pressed="false">Afficher</button>
+            </div>
+          </div>
+
+          <p id="erreur-connexion" class="erreur" role="alert"></p>
+          <button id="btn-connexion" class="bouton plein" type="submit">Se connecter</button>
+        </form>
+      </div>
     </div>
   </section>
-
   <div id="vue-app" hidden>
     <header class="entete">
       <div class="entete-gauche">
-        <h1>Signalement citoyen · Agent</h1>
+        <div class="marque">
+          <img src="logo.png" alt="" width="32" height="32">
+          <div>
+            <h1 class="marque-nom">CiviSignal</h1>
+            <p class="marque-role">Espace agent</p>
+          </div>
+        </div>
         <nav class="onglets" aria-label="Sections">
           <button id="tab-signalements" class="onglet" type="button" aria-current="page">Signalements</button>
           <button id="tab-tableau" class="onglet" type="button">Tableau de bord</button>
@@ -69,7 +83,10 @@
         </section>
 
         <section class="zone-carte" aria-label="Carte et détail">
-          <div id="carte" role="region" aria-label="Carte des signalements"></div>
+          <div class="carte-enveloppe">
+            <div id="carte" role="region" aria-label="Carte des signalements"></div>
+            <div id="legende" class="legende" aria-label="Légende des statuts"></div>
+          </div>
 
           <article id="detail" class="detail" hidden>
             <h2 id="detail-titre"></h2>
