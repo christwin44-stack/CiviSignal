@@ -48,6 +48,13 @@ def agent_ou_admin(utilisateur=Depends(utilisateur_connecte)):
         raise HTTPException(status_code=403, detail="Accès réservé aux agents et administrateurs")
     return utilisateur
 
+
+def administrateur(utilisateur=Depends(utilisateur_connecte)):
+    if utilisateur.role != "administrateur":
+        raise HTTPException(status_code=403, detail="Accès réservé aux administrateurs")
+    return utilisateur
+
+
 ECHECS = defaultdict(list)
 MAX_ECHECS = 5
 FENETRE_SECONDES = 15 * 60

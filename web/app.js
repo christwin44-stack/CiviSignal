@@ -11,6 +11,9 @@ let groupe = null;
 let signalements = [];
 let selection = null;
 let premierChargement = true;
+let utilisateurCourant = null;
+const adresses = new Map();
+const adressesEnCours = new Map();
 
 const el = (id) => document.getElementById(id);
 
@@ -55,8 +58,11 @@ function deconnecter() {
   sessionStorage.removeItem("token");
   signalements = [];
   selection = null;
+  utilisateurCourant = null;
   el("vue-app").hidden = true;
   el("vue-connexion").hidden = false;
+  el("tab-administration").hidden = true;
+  el("vue-app").classList.remove("admin-actif");
 }
 
 function initCarte() {
@@ -70,15 +76,6 @@ function initCarte() {
     attribution: "© OpenStreetMap",
   }).addTo(carte);
   groupe = L.layerGroup().addTo(carte);
-
-  const legende = el("legende");
-  for (const info of Object.values(STATUTS)) {
-    const ligne = creer("div", "legende-ligne");
-    const point = creer("span", "point");
-    point.style.backgroundColor = info.couleur;
-    ligne.append(point, creer("span", "", info.libelle));
-    legende.append(ligne);
-  }
 
   const filtre = el("filtre-statut");
   const choix = el("select-statut");
@@ -140,7 +137,12 @@ function afficherListe() {
     point.style.backgroundColor = info.couleur;
     const meta = creer("span", "meta");
     meta.append(point, creer("strong", "", info.libelle), creer("span", "", formaterDate(s.date_creation)));
-    if (s.categorie_ia) meta.append(creer("span", "categorie", s.categorie_ia));
+    const categorie = categories.find((item) => item.id_categorie === s.id_categorie);
+    if (categorie) {
+      meta.append(creer("span", "categorie", categorie.nom_categorie));
+    } else if (s.categorie_ia) {
+      meta.append(creer("span", "categorie", s.categorie_ia));
+    }
 
     bouton.append(creer("span", "element-texte", s.description), meta);
     bouton.addEventListener("click", () => choisir(s.id_signalement));
@@ -162,6 +164,66 @@ function filtrerSignalements() {
   afficherDetail();
 }
 
+function positionGps(s) {
+  return "Coordonnées GPS : " + Number(s.latitude).toFixed(6) + " ; " + Number(s.longitude).toFixed(6);
+}
+
+async function chargerAdresse(s) {
+  const position = el("detail-position");
+  const attribution = el("detail-attribution");
+  attribution.hidden = true;
+  if (s.latitude == null || s.longitude == null) {
+    position.textContent = "Position non renseignée";
+    return;
+  }
+
+  const latitude = Number(s.latitude);
+  const longitude = Number(s.longitude);
+  const cle = latitude.toFixed(5) + "," + longitude.toFixed(5);
+  const afficherAdresse = (adresse) => {
+    if (selection !== s.id_signalement) return;
+    if (adresse) {
+      position.textContent = "Adresse : " + adresse + " · " + positionGps(s);
+      attribution.hidden = false;
+    } else {
+      position.textContent = "Adresse introuvable. " + positionGps(s);
+    }
+  };
+  if (adresses.has(cle)) {
+    afficherAdresse(adresses.get(cle));
+    return;
+  }
+
+  position.textContent = "Recherche de l’adresse…";
+  let demande = adressesEnCours.get(cle);
+  if (!demande) {
+    const params = new URLSearchParams({ latitude: String(latitude), longitude: String(longitude) });
+    demande = (async () => {
+      const reponse = await api("/geocodage/inverse?" + params.toString());
+      if (!reponse.ok) {
+        throw new Error("Géocodage indisponible (code " + reponse.status + ").");
+      }
+      const resultat = await reponse.json();
+      if (!resultat || (resultat.adresse !== null && typeof resultat.adresse !== "string")) {
+        throw new Error("Réponse de géocodage invalide.");
+      }
+      adresses.set(cle, resultat.adresse);
+      return resultat.adresse;
+    })();
+    adressesEnCours.set(cle, demande);
+  }
+
+  try {
+    afficherAdresse(await demande);
+  } catch (erreur) {
+    if (selection === s.id_signalement) {
+      position.textContent = messageErreur(erreur) + " " + positionGps(s);
+    }
+  } finally {
+    if (adressesEnCours.get(cle) === demande) adressesEnCours.delete(cle);
+  }
+}
+
 function afficherDetail() {
   const s = signalements.find((x) => x.id_signalement === selection);
   const detail = el("detail");
@@ -176,13 +238,13 @@ function afficherDetail() {
   el("detail-point").style.backgroundColor = info.couleur;
   el("detail-date").textContent = "Envoyé le " + formaterDate(s.date_creation);
   el("detail-description").textContent = s.description;
-  el("detail-categorie").textContent = s.categorie_ia
-    ? "Catégorie proposée par l'IA : " + s.categorie_ia
-    : "Catégorie non déterminée";
-  el("detail-position").textContent =
-    s.latitude != null && s.longitude != null
-      ? "Position : " + s.latitude.toFixed(5) + " ; " + s.longitude.toFixed(5)
-      : "Position non renseignée";
+  const categorieDetail = categories.find((item) => item.id_categorie === s.id_categorie);
+  el("detail-categorie").textContent = categorieDetail
+    ? "Catégorie retenue : " + categorieDetail.nom_categorie
+    : s.categorie_ia
+      ? "Catégorie proposée par l'IA : " + s.categorie_ia
+      : "Catégorie non déterminée";
+  void chargerAdresse(s);
 
   const photo = el("detail-photo");
   if (s.photo) {
@@ -249,6 +311,14 @@ async function ouvrirApp() {
     sessionStorage.removeItem("token");
     return false;
   }
+  utilisateurCourant = moi;
+  const estAdministrateur = moi.role === "administrateur";
+  el("role-agent").textContent = estAdministrateur ? "Administrateur" : "Agent";
+  el("menu-legende").textContent = estAdministrateur
+    ? "ESPACE ADMINISTRATEUR"
+    : "ESPACE AGENT";
+  el("tab-administration").hidden = !estAdministrateur;
+  el("vue-app").classList.toggle("admin-actif", estAdministrateur);
   el("nom-agent").textContent = moi.prenom + " " + moi.nom;
   el("vue-connexion").hidden = true;
   el("vue-app").hidden = false;
@@ -256,6 +326,7 @@ async function ouvrirApp() {
   carte.invalidateSize();
   await chargerCategories();
   await charger();
+  afficherOnglet(estAdministrateur ? "administration" : "tableau");
   return true;
 }
 
@@ -284,10 +355,11 @@ el("form-connexion").addEventListener("submit", async (evenement) => {
       }),
     });
     if (!reponse.ok) {
-            erreur.textContent = reponse.status === 429
+      erreur.textContent = reponse.status === 429
         ? "Trop de tentatives. Réessaie dans 10 minutes."
-        : "Email ou mot de passe incorrect.";
-         "Connexion impossible (code " + reponse.status + ").";
+        : reponse.status === 401
+          ? "Email ou mot de passe incorrect."
+          : "Connexion impossible (code " + reponse.status + ").";
       return;
     }
     const donnees = await reponse.json();
@@ -359,17 +431,34 @@ const graphiques = {};
 const sansAnimation = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function afficherOnglet(nom) {
+  if (nom === "administration" && utilisateurCourant?.role !== "administrateur") {
+    nom = "tableau";
+  }
   const tableau = nom === "tableau";
-  el("onglet-signalements").hidden = tableau;
+  const signalementsActifs = nom === "signalements";
+  const administrationActive = nom === "administration";
   el("onglet-tableau").hidden = !tableau;
-  const actif = tableau ? "tab-tableau" : "tab-signalements";
-  const inactif = tableau ? "tab-signalements" : "tab-tableau";
-  el(actif).setAttribute("aria-current", "page");
-  el(inactif).removeAttribute("aria-current");
+  el("onglet-signalements").hidden = !signalementsActifs;
+  el("onglet-administration").hidden = !administrationActive;
+  el("titre-page").textContent = tableau
+    ? "Tableau de bord"
+    : signalementsActifs
+      ? "Signalements"
+      : "Administration";
+  for (const [section, bouton] of [
+    ["tableau", "tab-tableau"],
+    ["signalements", "tab-signalements"],
+    ["administration", "tab-administration"],
+  ]) {
+    if (section === nom) el(bouton).setAttribute("aria-current", "page");
+    else el(bouton).removeAttribute("aria-current");
+  }
   if (tableau) {
     chargerTableau();
-  } else if (carte) {
+  } else if (signalementsActifs && carte) {
     carte.invalidateSize();
+  } else if (administrationActive) {
+    chargerAdministration();
   }
 }
 
@@ -386,8 +475,8 @@ function dessiner(idCanvas, config) {
 
 function afficherIndicateurs(stats) {
   el("kpi-total").textContent = stats.total;
+  el("kpi-resolus").textContent = stats.resolus;
   el("kpi-attente").textContent = stats.en_attente;
-  el("kpi-taux").textContent = stats.taux_resolution + " %";
   el("kpi-delai").textContent = formaterDelai(stats.delai_moyen_heures);
 }
 
@@ -480,19 +569,25 @@ async function chargerTableau() {
 
 el("tab-signalements").addEventListener("click", () => afficherOnglet("signalements"));
 el("tab-tableau").addEventListener("click", () => afficherOnglet("tableau"));
+el("tab-administration").addEventListener("click", () => afficherOnglet("administration"));
 
 let categories = [];
+
+function remplirSelectCategories() {
+  const select = el("select-categorie");
+  if (!select) return;
+  select.replaceChildren();
+  select.append(new Option("Non classé", ""));
+  for (const categorie of categories) {
+    select.append(new Option(categorie.nom_categorie, String(categorie.id_categorie)));
+  }
+}
 
 async function chargerCategories() {
   const reponse = await api("/categories");
   if (!reponse.ok) return;
   categories = await reponse.json();
-  const select = el("select-categorie");
-  select.replaceChildren();
-  select.append(new Option("Non classé", ""));
-  for (const c of categories) {
-    select.append(new Option(c.nom_categorie, String(c.id_categorie)));
-  }
+  remplirSelectCategories();
 }
 
 async function chargerCommentaires(id) {
@@ -583,6 +678,258 @@ el("form-commentaire").addEventListener("submit", async (evenement) => {
     }
   } catch (erreur) {
     message.textContent = "Impossible de joindre le serveur.";
+  } finally {
+    bouton.disabled = false;
+  }
+});
+
+async function erreurReponseAdmin(reponse, action) {
+  try {
+    const donnees = await reponse.json();
+    if (typeof donnees.detail === "string") return donnees.detail;
+  } catch (erreur) {
+    if (!(erreur instanceof SyntaxError)) throw erreur;
+  }
+  return action + " (code " + reponse.status + ").";
+}
+
+async function chargerAdministration() {
+  if (utilisateurCourant?.role !== "administrateur") return;
+  const message = el("message-administration");
+  message.textContent = "Chargement de l’administration…";
+  try {
+    const [reponseUtilisateurs, reponseCategories] = await Promise.all([
+      api("/admin/utilisateurs"),
+      api("/categories"),
+    ]);
+    if (!reponseUtilisateurs.ok) {
+      message.textContent = await erreurReponseAdmin(
+        reponseUtilisateurs,
+        "Impossible de charger les comptes",
+      );
+      return;
+    }
+    if (!reponseCategories.ok) {
+      message.textContent = await erreurReponseAdmin(
+        reponseCategories,
+        "Impossible de charger les catégories",
+      );
+      return;
+    }
+    const [utilisateurs, listeCategories] = await Promise.all([
+      reponseUtilisateurs.json(),
+      reponseCategories.json(),
+    ]);
+    if (!Array.isArray(utilisateurs) || !Array.isArray(listeCategories)) {
+      throw new Error("Réponse d’administration invalide.");
+    }
+    categories = listeCategories;
+    remplirSelectCategories();
+    afficherUtilisateursAdmin(utilisateurs);
+    afficherCategoriesAdmin(listeCategories);
+    message.textContent = "";
+  } catch (erreur) {
+    message.textContent = messageErreur(erreur);
+  }
+}
+
+function afficherUtilisateursAdmin(utilisateurs) {
+  const liste = el("liste-admin-utilisateurs");
+  liste.replaceChildren();
+  for (const utilisateur of utilisateurs) {
+    const ligne = creer("tr");
+    ligne.append(
+      creer("td", "", utilisateur.prenom),
+      creer("td", "", utilisateur.nom),
+      creer("td", "", utilisateur.email),
+      creer("td", "", utilisateur.telephone || "—"),
+    );
+
+    const choixRole = document.createElement("select");
+    choixRole.setAttribute("aria-label", "Rôle de " + utilisateur.prenom + " " + utilisateur.nom);
+    choixRole.append(new Option("Agent", "agent"), new Option("Administrateur", "administrateur"));
+    choixRole.value = utilisateur.role;
+    const estSonPropreCompte = utilisateur.id_utilisateur === utilisateurCourant.id_utilisateur;
+    choixRole.disabled = estSonPropreCompte;
+    const celluleRole = creer("td");
+    celluleRole.append(choixRole);
+
+    const enregistrer = creer("button", "bouton secondaire", "Enregistrer");
+    enregistrer.type = "button";
+    enregistrer.disabled = estSonPropreCompte || choixRole.value === utilisateur.role;
+    choixRole.addEventListener("change", () => {
+      enregistrer.disabled = estSonPropreCompte || choixRole.value === utilisateur.role;
+    });
+    enregistrer.addEventListener("click", () => {
+      modifierRoleAdmin(utilisateur, choixRole.value, enregistrer);
+    });
+    const actions = creer("div", "admin-actions");
+    actions.append(enregistrer);
+    const celluleAction = creer("td");
+    celluleAction.append(actions);
+    ligne.append(celluleRole, celluleAction);
+    liste.append(ligne);
+  }
+}
+
+function afficherCategoriesAdmin(listeCategories) {
+  const liste = el("liste-admin-categories");
+  liste.replaceChildren();
+  for (const categorie of listeCategories) {
+    const ligne = creer("tr");
+    const champ = document.createElement("input");
+    champ.type = "text";
+    champ.maxLength = 100;
+    champ.value = categorie.nom_categorie;
+    champ.setAttribute("aria-label", "Nom de la catégorie " + categorie.nom_categorie);
+    const celluleNom = creer("td");
+    celluleNom.append(champ);
+
+    const renommer = creer("button", "bouton secondaire", "Renommer");
+    renommer.type = "button";
+    renommer.addEventListener("click", () => {
+      modifierCategorieAdmin(categorie, champ, renommer);
+    });
+    const supprimer = creer("button", "bouton secondaire admin-supprimer", "Supprimer");
+    supprimer.type = "button";
+    supprimer.addEventListener("click", () => {
+      supprimerCategorieAdmin(categorie, supprimer);
+    });
+    const actions = creer("div", "admin-actions");
+    actions.append(renommer, supprimer);
+    const celluleActions = creer("td");
+    celluleActions.append(actions);
+    ligne.append(celluleNom, celluleActions);
+    liste.append(ligne);
+  }
+}
+
+async function modifierRoleAdmin(utilisateur, role, bouton) {
+  const message = el("message-administration");
+  bouton.disabled = true;
+  try {
+    const reponse = await api("/admin/utilisateurs/" + utilisateur.id_utilisateur, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    });
+    if (!reponse.ok) {
+      message.textContent = await erreurReponseAdmin(reponse, "Impossible de modifier le rôle");
+      return;
+    }
+    await chargerAdministration();
+    message.textContent = "Le rôle de " + utilisateur.prenom + " " + utilisateur.nom + " a été mis à jour.";
+  } catch (erreur) {
+    message.textContent = messageErreur(erreur);
+  } finally {
+    bouton.disabled = false;
+  }
+}
+
+async function modifierCategorieAdmin(categorie, champ, bouton) {
+  const message = el("message-administration");
+  const nom = champ.value.trim();
+  if (!nom) {
+    message.textContent = "Le nom de catégorie est obligatoire.";
+    champ.focus();
+    return;
+  }
+  bouton.disabled = true;
+  try {
+    const reponse = await api("/admin/categories/" + categorie.id_categorie, {
+      method: "PATCH",
+      body: JSON.stringify({ nom_categorie: nom }),
+    });
+    if (!reponse.ok) {
+      message.textContent = await erreurReponseAdmin(reponse, "Impossible de renommer la catégorie");
+      return;
+    }
+    await chargerAdministration();
+    message.textContent = "La catégorie a été renommée.";
+  } catch (erreur) {
+    message.textContent = messageErreur(erreur);
+  } finally {
+    bouton.disabled = false;
+  }
+}
+
+async function supprimerCategorieAdmin(categorie, bouton) {
+  if (!window.confirm("Supprimer la catégorie « " + categorie.nom_categorie + " » ?")) return;
+  const message = el("message-administration");
+  bouton.disabled = true;
+  try {
+    const reponse = await api("/admin/categories/" + categorie.id_categorie, {
+      method: "DELETE",
+    });
+    if (!reponse.ok) {
+      message.textContent = await erreurReponseAdmin(reponse, "Impossible de supprimer la catégorie");
+      return;
+    }
+    await chargerAdministration();
+    message.textContent = "La catégorie a été supprimée.";
+  } catch (erreur) {
+    message.textContent = messageErreur(erreur);
+  } finally {
+    bouton.disabled = false;
+  }
+}
+
+el("btn-actualiser-admin").addEventListener("click", chargerAdministration);
+
+el("form-admin-utilisateur").addEventListener("submit", async (evenement) => {
+  evenement.preventDefault();
+  const formulaire = evenement.currentTarget;
+  const bouton = el("btn-creer-compte");
+  const message = el("message-administration");
+  bouton.disabled = true;
+  message.textContent = "Création du compte…";
+  try {
+    const reponse = await api("/admin/utilisateurs", {
+      method: "POST",
+      body: JSON.stringify({
+        prenom: el("admin-prenom").value.trim(),
+        nom: el("admin-nom").value.trim(),
+        email: el("admin-email").value.trim(),
+        telephone: el("admin-telephone").value.trim() || null,
+        mot_de_passe: el("admin-mot-de-passe").value,
+        role: el("admin-role").value,
+      }),
+    });
+    if (!reponse.ok) {
+      message.textContent = await erreurReponseAdmin(reponse, "Impossible de créer le compte");
+      return;
+    }
+    formulaire.reset();
+    await chargerAdministration();
+    message.textContent = "Le compte a été créé.";
+  } catch (erreur) {
+    message.textContent = messageErreur(erreur);
+  } finally {
+    bouton.disabled = false;
+  }
+});
+
+el("form-admin-categorie").addEventListener("submit", async (evenement) => {
+  evenement.preventDefault();
+  const formulaire = evenement.currentTarget;
+  const bouton = el("btn-creer-categorie");
+  const champ = el("admin-nom-categorie");
+  const message = el("message-administration");
+  bouton.disabled = true;
+  message.textContent = "Ajout de la catégorie…";
+  try {
+    const reponse = await api("/admin/categories", {
+      method: "POST",
+      body: JSON.stringify({ nom_categorie: champ.value.trim() }),
+    });
+    if (!reponse.ok) {
+      message.textContent = await erreurReponseAdmin(reponse, "Impossible d’ajouter la catégorie");
+      return;
+    }
+    formulaire.reset();
+    await chargerAdministration();
+    message.textContent = "La catégorie a été ajoutée.";
+  } catch (erreur) {
+    message.textContent = messageErreur(erreur);
   } finally {
     bouton.disabled = false;
   }

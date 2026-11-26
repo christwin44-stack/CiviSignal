@@ -25,8 +25,27 @@ existante n'est remplacée ou supprimée. Les séquences PostgreSQL sont ajusté
 sans les faire reculer.
 
 La base SQLite reste à son emplacement d'origine. Vérifiez le résultat de
-l'import avant de démarrer l'API :
+l'import avant de démarrer l'API. L'importeur applique la migration additive
+des catégories IA ; si la base PostgreSQL existait déjà et que vous n'importez
+pas SQLite, exécutez cette migration directement :
 
 ```powershell
+.\venv\Scripts\python migrer_categories_ia.py
 .\venv\Scripts\python -m uvicorn main:app --reload
 ```
+
+La migration des catégories ajoute, sans supprimer ni remplacer de données,
+une correspondance stable entre les classes de l'IA et les catégories. Elle est
+à exécuter une fois sur la base indiquée par `DATABASE_URL` avant de démarrer
+la nouvelle version de l'API. Elle peut être relancée sans dupliquer les
+catégories. `create_tables.py` l'exécute également après la création des
+tables.
+
+## Espace d'administration
+
+Les agents conservent le tableau de bord et le suivi des signalements. Le rôle
+`administrateur` dispose en plus d'une section d'administration pour créer et
+modifier les comptes de l'équipe et gérer les catégories. Les routes
+`/admin/*` vérifient le rôle côté API ; masquer la section dans l'interface ne
+constitue pas le contrôle d'accès. Les comptes ne sont pas supprimés, et les
+catégories IA ou déjà référencées par un signalement ne peuvent pas l'être.

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, Numeric, DateTime, ForeignKey
+from sqlalchemy import Column, Integer, String, Text, Numeric, DateTime, ForeignKey, Index
 from sqlalchemy.sql import func
 from database import Base
 
@@ -19,6 +19,8 @@ class Categorie(Base):
     id_categorie = Column(Integer, primary_key=True)
     nom_categorie = Column(String(100), unique=True, nullable=False)
     description = Column(Text)
+    code_ia = Column(String(100))
+    __table_args__ = (Index("uq_categorie_code_ia", "code_ia", unique=True),)
 
 
 class Quartier(Base):

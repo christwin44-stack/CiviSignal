@@ -5,10 +5,11 @@ CHEMIN_MODELE = Path(__file__).parent / "ia" / "modele_categorie.joblib"
 SEUIL = 0.40
 
 NOMS = {
-    "nid_de_poule": "Nid-de-poule / route dégradée",
-    "depot_sauvage": "Dépôt sauvage d'ordures",
-    "caniveau_bouche": "Caniveau bouché / eaux stagnantes",
+    "voirie": "Voirie dégradée",
+    "insalubrite": "Insalubrité et déchets",
+    "inondation": "Inondation et caniveaux bouchés",
     "eclairage": "Éclairage public défaillant",
+    "eau": "Eau et fuites",
     "autre": "Autre",
 }
 

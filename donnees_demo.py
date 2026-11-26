@@ -26,10 +26,12 @@ for texte in descriptions[:40]:
     code, _ = categorisation.predire(texte)
     nom = categorisation.NOMS.get(code) if code else None
     categorie = None
-    if nom:
+    if code:
         categorie = db.query(models.Categorie).filter(
-            models.Categorie.nom_categorie == nom
+            models.Categorie.code_ia == code
         ).first()
+    if categorie:
+        nom = categorie.nom_categorie
     statut = random.choices(
         ["recu", "pris_en_charge", "resolu", "rejete"], weights=[30, 25, 35, 10]
     )[0]

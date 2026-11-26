@@ -14,16 +14,18 @@ from sqlalchemy import (
     create_engine,
     func,
     insert,
-    inspect,
     select,
     text,
 )
 
 from database import BASE_DIR, engine as postgres_engine
 from models import Base
+from categorisation import NOMS
+from migrer_categories_ia import migrer as migrer_categories_ia
 
 
 MIGRATION_MAP = "sqlite_import_map"
+CODE_IA_PAR_NOM = {nom: code for code, nom in NOMS.items()}
 
 
 def empreinte_fichier(path: Path) -> str:
@@ -41,6 +43,7 @@ def correspondances_uniques(table, values, target):
         for contrainte in table.constraints
         if contrainte.__class__.__name__ == "UniqueConstraint"
     ]
+    contraintes.extend(index for index in table.indexes if index.unique)
 
     for contrainte in contraintes:
         colonnes = list(contrainte.columns)
@@ -84,7 +87,9 @@ def migrer(sqlite_path: Path) -> None:
     )
 
     try:
-        source_tables = set(inspect(sqlite_engine).get_table_names())
+        source_metadata = MetaData()
+        source_metadata.reflect(bind=sqlite_engine)
+        source_tables = set(source_metadata.tables)
         missing_tables = expected_tables - source_tables
         if missing_tables:
             raise RuntimeError(
@@ -93,6 +98,7 @@ def migrer(sqlite_path: Path) -> None:
             )
 
         Base.metadata.create_all(bind=postgres_engine)
+        migrer_categories_ia()
         migration_map.create(bind=postgres_engine, checkfirst=True)
         transferred = {table.name: 0 for table in tables}
         already_present = {table.name: 0 for table in tables}
@@ -108,7 +114,9 @@ def migrer(sqlite_path: Path) -> None:
                     )
 
                 primary_key = primary_keys[0]
-                source_rows = source.execute(select(table)).mappings().all()
+                source_table = source_metadata.tables[table.name]
+                source_columns = set(source_table.c.keys())
+                source_rows = source.execute(select(source_table)).mappings().all()
                 target_max = target.scalar(
                     select(func.max(primary_key)).select_from(table)
                 )
@@ -119,7 +127,21 @@ def migrer(sqlite_path: Path) -> None:
                 next_id = max(target_max or 0, source_max or 0) + 1
 
                 for source_row in source_rows:
-                    values = dict(source_row)
+                    values = {}
+                    for column in table.columns:
+                        if column.name in source_columns:
+                            values[column.name] = source_row[column.name]
+                        elif table.name == "categorie" and column.name == "code_ia":
+                            values[column.name] = CODE_IA_PAR_NOM.get(
+                                source_row["nom_categorie"]
+                            )
+                        elif column.nullable:
+                            values[column.name] = None
+                        else:
+                            raise RuntimeError(
+                                f"La colonne obligatoire {table.name}.{column.name} "
+                                "n'existe pas dans la source SQLite."
+                            )
                     source_id = values[primary_key.name]
 
                     for column in table.columns:
