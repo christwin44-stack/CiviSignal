@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b2a5b">
+  <title>CiviSignal · Espace agent</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg class="icone-definitions" aria-hidden="true" focusable="false">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><path d="M5 3h14M5 21h14M7 3v4a5 5 0 0 0 2 4l1 1-1 1a5 5 0 0 0-2 4v4M17 3v4a5 5 0 0 1-2 4l-1 1 1 1a5 5 0 0 1 2 4v4"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2z"/></symbol>
+  </svg>
+
+  <section id="vue-connexion" class="connexion">
+    <aside class="connexion-visuel">
+      <div class="connexion-marque">
+        <img src="logo.png" alt="" width="68" height="68">
+        <span>CiviSignal</span>
+      </div>
+      <div class="connexion-promesse">
+        <p class="surtitre">LE SERVICE PUBLIC, PLUS PROCHE</p>
+        <h2>Une ville plus agréable commence par un signalement.</h2>
+        <p>Les problèmes de voirie et d’insalubrité de Yamoussoukro, signalés et suivis au même endroit.</p>
+      </div>
+      <p class="connexion-slogan">Votre voix, notre ville, notre avenir.</p>
+    </aside>
+
+    <main class="connexion-formulaire">
+      <div class="connexion-boite">
+        <span class="surtitre">ESPACE COLLECTIVITÉ</span>
+        <h1>Bienvenue</h1>
+        <p class="sous-titre">Connectez-vous pour suivre et traiter les signalements des habitants.</p>
+        <form id="form-connexion" novalidate>
+          <div class="champ">
+            <label for="email">Adresse email</label>
+            <input id="email" type="email" autocomplete="username" required>
+          </div>
+          <div class="champ">
+            <label for="mot-de-passe">Mot de passe</label>
+            <div class="champ-mdp">
+              <input id="mot-de-passe" type="password" autocomplete="current-password" required>
+              <button id="btn-afficher" class="lien" type="button" aria-controls="mot-de-passe" aria-pressed="false">Afficher</button>
+            </div>
+          </div>
+          <p id="erreur-connexion" class="erreur" role="alert"></p>
+          <button id="btn-connexion" class="bouton plein large" type="submit">Se connecter</button>
+        </form>
+        <p class="pied-connexion">Accès réservé aux agents et administrateurs habilités.</p>
+      </div>
+    </main>
+  </section>
+
+  <div id="vue-app" class="app" hidden>
+    <aside class="barre" aria-label="Navigation principale">
+      <div class="marque">
+        <img src="logo.png" alt="" width="42" height="42">
+        <span class="marque-nom">CiviSignal</span>
+      </div>
+      <p id="menu-legende" class="menu-legende">ESPACE DE PILOTAGE</p>
+      <nav class="onglets" aria-label="Sections">
+        <button id="tab-tableau" class="onglet" type="button" aria-current="page">
+          <svg class="icone" aria-hidden="true"><use href="#i-grid"/></svg>
+          <span>Tableau de bord</span>
+        </button>
+        <button id="tab-signalements" class="onglet" type="button">
+          <svg class="icone" aria-hidden="true"><use href="#i-file"/></svg>
+          <span>Signalements</span>
+        </button>
+        <button id="tab-administration" class="onglet" type="button" hidden>
+          <svg class="icone" aria-hidden="true"><use href="#i-settings"/></svg>
+          <span>Administration</span>
+        </button>
+      </nav>
+      <div class="barre-bas">
+        <div class="utilisateur">
+          <span class="avatar" aria-hidden="true"><svg class="icone"><use href="#i-user"/></svg></span>
+          <div class="utilisateur-infos">
+            <span id="role-agent" class="utilisateur-label">Connecté en tant que</span>
+            <p id="nom-agent" class="utilisateur-nom"></p>
+          </div>
+        </div>
+        <button id="btn-deconnexion" class="bouton quitter" type="button">
+          <svg class="icone" aria-hidden="true"><use href="#i-logout"/></svg>
+          <span>Se déconnecter</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="principal">
+      <header class="haut">
+        <div class="haut-titre">
+          <p class="fil-ariane">CiviSignal <span>/</span> Collectivité</p>
+          <h1 id="titre-page">Tableau de bord</h1>
+        </div>
+        <label class="recherche">
+          <svg class="icone" aria-hidden="true"><use href="#i-search"/></svg>
+          <span class="cache">Rechercher un signalement</span>
+          <input id="recherche" type="search" placeholder="Rechercher un signalement…" autocomplete="off">
+          <kbd aria-hidden="true">⌕</kbd>
+        </label>
+      </header>
+
+      <main id="onglet-tableau" class="tableau page">
+        <section class="hero" aria-labelledby="titre-bonjour">
+          <div>
+            <p class="surtitre">VOTRE TERRITOIRE, EN UN COUP D’ŒIL</p>
+            <h2 id="titre-bonjour">Le suivi de votre collectivité</h2>
+            <p>Retrouvez les indicateurs clés et l’évolution des signalements.</p>
+          </div>
+          <span class="hero-embleme" aria-hidden="true">
+            <svg class="icone"><use href="#i-pin"/></svg>
+          </span>
+        </section>
+        <p id="message-tableau" class="message" role="status"></p>
+
+        <section class="indicateurs" aria-label="Indicateurs des signalements">
+          <article class="indicateur">
+            <span class="puce bleu"><svg class="icone" aria-hidden="true"><use href="#i-file"/></svg></span>
+            <div><span class="indicateur-nom">Signalements au total</span><strong id="kpi-total" class="indicateur-valeur">–</strong></div>
+          </article>
+          <article class="indicateur">
+            <span class="puce vert"><svg class="icone" aria-hidden="true"><use href="#i-check"/></svg></span>
+            <div><span class="indicateur-nom">Signalements résolus</span><strong id="kpi-resolus" class="indicateur-valeur">–</strong></div>
+          </article>
+          <article class="indicateur">
+            <span class="puce orange"><svg class="icone" aria-hidden="true"><use href="#i-inbox"/></svg></span>
+            <div><span class="indicateur-nom">En attente de traitement</span><strong id="kpi-attente" class="indicateur-valeur">–</strong></div>
+          </article>
+          <article class="indicateur">
+            <span class="puce indigo"><svg class="icone" aria-hidden="true"><use href="#i-timer"/></svg></span>
+            <div><span class="indicateur-nom">Délai moyen de traitement</span><strong id="kpi-delai" class="indicateur-valeur">–</strong></div>
+          </article>
+        </section>
+
+        <div class="graphiques">
+          <section class="graphe-carte" aria-labelledby="titre-jours">
+            <div class="carte-entete">
+              <div><p class="surtitre">ACTIVITÉ</p><h2 id="titre-jours">Évolution des signalements</h2></div>
+              <span class="periode">30 derniers jours</span>
+            </div>
+            <div class="graphe"><canvas id="graph-jours" role="img" aria-label="Graphique en barres : nombre de signalements par jour sur les 30 derniers jours."></canvas></div>
+            <p id="resume-jours" class="message"></p>
+          </section>
+          <section class="graphe-carte" aria-labelledby="titre-categories">
+            <div class="carte-entete">
+              <div><p class="surtitre">TYPOLOGIE</p><h2 id="titre-categories">Signalements par catégorie</h2></div>
+            </div>
+            <div class="graphe"><canvas id="graph-categories" role="img" aria-label="Graphique en anneau : répartition des signalements par catégorie. Les chiffres sont dans la légende et le tableau ci-dessous."></canvas></div>
+            <ul id="legende-categories" class="legende-categories" aria-label="Répartition des catégories"></ul>
+            <details class="donnees-graphe">
+              <summary>Consulter les chiffres</summary>
+              <div class="tableau-conteneur">
+                <table>
+                  <caption class="cache">Nombre de signalements par catégorie</caption>
+                  <thead><tr><th scope="col">Catégorie</th><th scope="col" class="nombre">Signalements</th></tr></thead>
+                  <tbody id="table-categories"></tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+        </div>
+
+        <section class="graphe-carte recents" aria-labelledby="titre-recents">
+          <div class="carte-entete">
+            <div><p class="surtitre">DERNIÈRE ACTIVITÉ</p><h2 id="titre-recents">Signalements récents</h2></div>
+            <button id="voir-signalements" class="lien" type="button">Voir les signalements <svg class="icone" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          </div>
+          <p id="vide-recents" class="message" hidden>Aucun signalement pour le moment.</p>
+          <div class="tableau-conteneur">
+            <table>
+              <caption class="cache">Les cinq derniers signalements</caption>
+              <thead><tr><th scope="col">Référence</th><th scope="col">Catégorie</th><th scope="col">Description</th><th scope="col">Statut</th><th scope="col">Date</th></tr></thead>
+              <tbody id="table-recents"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <main id="onglet-signalements" class="page signalements" hidden>
+        <div class="page-intro">
+          <div><p class="surtitre">CENTRALISATION ET SUIVI</p><h2 class="titre-page">Signalements</h2><p class="page-description">Consultez les demandes des habitants et faites avancer leur traitement.</p></div>
+          <button id="btn-actualiser" class="bouton secondaire actualiser" type="button">
+            <svg class="icone" aria-hidden="true"><use href="#i-clock"/></svg>Actualiser
+          </button>
+        </div>
+        <div class="contenu">
+          <section class="panneau carte-ui" aria-label="Liste des signalements">
+            <div class="panneau-entete"><div><p class="surtitre">VUE D’ENSEMBLE</p><h3>Suivi par statut</h3></div></div>
+            <div id="resume" class="resume"></div>
+            <div class="filtres">
+              <div class="champ">
+                <label for="filtre-statut">Filtrer par statut</label>
+                <select id="filtre-statut"><option value="">Tous les statuts</option></select>
+              </div>
+            </div>
+            <p id="message-liste" class="message" role="status"></p>
+            <ul id="liste" class="liste"></ul>
+          </section>
+
+          <section class="zone-carte" aria-label="Carte et détail">
+            <div class="carte-enveloppe carte-ui">
+              <div class="carte-entete carte-entete-map"><div><p class="surtitre">TERRITOIRE</p><h3>Carte des signalements</h3></div><span class="carte-indication"><span></span> Localisation disponible</span></div>
+              <div id="carte" role="region" aria-label="Carte des signalements"></div>
+              <div id="legende" class="legende" aria-label="Légende des statuts"></div>
+            </div>
+
+            <article id="detail" class="detail carte-ui" hidden>
+              <div class="panneau-entete"><div><p class="surtitre">FICHE DE SUIVI</p><h3 id="detail-titre"></h3></div></div>
+              <p class="meta detail-meta"><span id="detail-point" class="point"></span><strong id="detail-statut-texte"></strong><span id="detail-date"></span></p>
+              <img id="detail-photo" alt="Photo jointe au signalement" hidden>
+              <div class="detail-texte"><p id="detail-description"></p><p id="detail-categorie" class="meta"></p><p id="detail-position" class="meta" role="status" aria-live="polite"></p><a id="detail-attribution" class="meta" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" hidden>© OpenStreetMap contributors</a></div>
+              <form id="form-categorie" class="formulaire-statut">
+                <div class="champ"><label for="select-categorie">Catégorie retenue</label><select id="select-categorie"></select></div>
+                <button id="btn-categorie" class="bouton secondaire" type="submit">Corriger la catégorie</button>
+              </form>
+              <p id="message-categorie" class="message" role="status"></p>
+              <form id="form-statut" class="formulaire-statut">
+                <div class="champ"><label for="select-statut">Changer le statut</label><select id="select-statut"></select></div>
+                <button id="btn-statut" class="bouton plein" type="submit">Enregistrer</button>
+              </form>
+              <p id="message-statut" class="message" role="status"></p>
+              <section class="commentaires" aria-labelledby="titre-commentaires">
+                <h3 id="titre-commentaires">Commentaires</h3>
+                <ul id="liste-commentaires" class="liste-commentaires"></ul>
+                <p id="vide-commentaires" class="message" hidden>Aucun commentaire pour le moment.</p>
+                <form id="form-commentaire">
+                  <div class="champ"><label for="texte-commentaire">Ajouter un commentaire</label><textarea id="texte-commentaire" rows="3" maxlength="500"></textarea></div>
+                  <button id="btn-commentaire" class="bouton plein" type="submit">Publier</button>
+                </form>
+                <p id="message-commentaire" class="message" role="status"></p>
+              </section>
+            </article>
+          </section>
+        </div>
+      </main>
+
+      <main id="onglet-administration" class="page administration" hidden>
+        <div class="page-intro">
+          <div>
+            <p class="surtitre">PARAMÈTRES DE LA COLLECTIVITÉ</p>
+            <h2 class="titre-page">Administration</h2>
+            <p class="page-description">Gérez les accès de votre équipe et les catégories de signalement.</p>
+          </div>
+          <button id="btn-actualiser-admin" class="bouton secondaire actualiser" type="button">
+            <svg class="icone" aria-hidden="true"><use href="#i-clock"/></svg>Actualiser
+          </button>
+        </div>
+        <p id="message-administration" class="message" role="status" aria-live="polite"></p>
+
+        <section class="graphe-carte admin-carte" aria-labelledby="titre-equipe">
+          <div class="carte-entete">
+            <div><p class="surtitre">ACCÈS ET RESPONSABILITÉS</p><h2 id="titre-equipe">Comptes de l’équipe</h2></div>
+          </div>
+          <p class="admin-aide">Créez des comptes agents ou administrateurs et attribuez les rôles nécessaires. Les comptes citoyens ne sont pas modifiables ici.</p>
+          <form id="form-admin-utilisateur" class="admin-formulaire">
+            <div class="champ"><label for="admin-prenom">Prénom</label><input id="admin-prenom" maxlength="100" required></div>
+            <div class="champ"><label for="admin-nom">Nom</label><input id="admin-nom" maxlength="100" required></div>
+            <div class="champ"><label for="admin-email">Adresse email</label><input id="admin-email" type="email" maxlength="150" autocomplete="off" required></div>
+            <div class="champ"><label for="admin-telephone">Téléphone (facultatif)</label><input id="admin-telephone" maxlength="20" type="tel"></div>
+            <div class="champ"><label for="admin-mot-de-passe">Mot de passe initial</label><input id="admin-mot-de-passe" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+            <div class="champ"><label for="admin-role">Rôle</label><select id="admin-role"><option value="agent">Agent</option><option value="administrateur">Administrateur</option></select></div>
+            <button id="btn-creer-compte" class="bouton plein" type="submit">Créer le compte</button>
+          </form>
+          <div class="tableau-conteneur admin-table-conteneur">
+            <table class="admin-table">
+              <caption class="cache">Comptes agents et administrateurs</caption>
+              <thead><tr><th scope="col">Prénom</th><th scope="col">Nom</th><th scope="col">Email</th><th scope="col">Téléphone</th><th scope="col">Rôle</th><th scope="col">Action</th></tr></thead>
+              <tbody id="liste-admin-utilisateurs"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="graphe-carte admin-carte" aria-labelledby="titre-categories-admin">
+          <div class="carte-entete">
+            <div><p class="surtitre">CLASSIFICATION</p><h2 id="titre-categories-admin">Catégories de signalement</h2></div>
+          </div>
+          <p class="admin-aide">Les renommages sont répercutés dans les signalements existants et futurs, y compris ceux catégorisés par l’IA. Les nouvelles catégories sont disponibles pour le classement manuel ; elles ne sont pas ajoutées automatiquement au modèle IA. Les catégories liées à l’IA et celles utilisées par un signalement ne peuvent pas être supprimées.</p>
+          <form id="form-admin-categorie" class="admin-ajout-categorie">
+            <div class="champ"><label for="admin-nom-categorie">Nouvelle catégorie</label><input id="admin-nom-categorie" maxlength="100" required></div>
+            <button id="btn-creer-categorie" class="bouton plein" type="submit">Ajouter la catégorie</button>
+          </form>
+          <div class="tableau-conteneur admin-table-conteneur">
+            <table class="admin-table admin-table-categories">
+              <caption class="cache">Catégories configurées</caption>
+              <thead><tr><th scope="col">Nom de catégorie</th><th scope="col">Action</th></tr></thead>
+              <tbody id="liste-admin-categories"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

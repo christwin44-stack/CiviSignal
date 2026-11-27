@@ -44,6 +44,11 @@ class Signalement(Base):
     id_categorie = Column(Integer, ForeignKey("categorie.id_categorie"))
     id_quartier = Column(Integer, ForeignKey("quartier.id_quartier"))
 
+    @property
+    def photos(self) -> list[str]:
+        """Noms des fichiers photo (la colonne 'photo' contient les noms séparés par des virgules)."""
+        return [nom for nom in (self.photo or "").split(",") if nom]
+
 
 class Commentaire(Base):
     __tablename__ = "commentaire"

@@ -279,6 +279,8 @@ tbody tr:hover { background: #F8FAFD; }
 .detail { margin-top: 16px; padding: 20px; }
 .detail h3 { margin: 0; color: var(--marine); font-size: 1.1rem; }
 .detail-meta { padding-bottom: 13px; border-bottom: 1px solid var(--bord); }
+.galerie { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+.detail .galerie img { max-height: 220px; margin: 0; cursor: zoom-in; }
 .detail img { display: block; width: 100%; max-height: 360px; margin: 14px 0; border-radius: 12px; object-fit: cover; }
 .detail-texte { padding: 5px 0; }
 .detail-texte > p:first-child { margin-bottom: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }

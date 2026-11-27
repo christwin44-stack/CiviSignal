@@ -246,14 +246,21 @@ function afficherDetail() {
       : "Catégorie non déterminée";
   void chargerAdresse(s);
 
-  const photo = el("detail-photo");
-  if (s.photo) {
-    photo.src = "/photos/" + encodeURIComponent(s.photo);
-    photo.hidden = false;
-  } else {
-    photo.hidden = true;
-    photo.removeAttribute("src");
-  }
+  const galerie = el("detail-photos");
+  const noms = s.photos && s.photos.length ? s.photos : (s.photo ? [s.photo] : []);
+  galerie.replaceChildren();
+  noms.forEach((nom, i) => {
+    const lien = document.createElement("a");
+    lien.href = "/photos/" + encodeURIComponent(nom);
+    lien.target = "_blank";
+    lien.rel = "noopener noreferrer";
+    const image = document.createElement("img");
+    image.src = "/photos/" + encodeURIComponent(nom);
+    image.alt = "Photo " + (i + 1) + " sur " + noms.length;
+    lien.appendChild(image);
+    galerie.appendChild(lien);
+  });
+  galerie.hidden = noms.length === 0;
   el("select-statut").value = s.statut;
   el("message-statut").textContent = "";
 }

@@ -1,5 +1,4 @@
-from pydantic import BaseModel
-from pydantic import Field
+from pydantic import BaseModel, Field, field_validator
 from datetime import datetime
 from typing import Literal
 
@@ -32,6 +31,7 @@ class SignalementOut(BaseModel):
     id_signalement: int
     description: str
     photo: str | None = None
+    photos: list[str] = Field(default_factory=list)
     latitude: float | None = None
     longitude: float | None = None
     date_creation: datetime | None = None
@@ -39,6 +39,11 @@ class SignalementOut(BaseModel):
     categorie_ia: str | None = None
     id_categorie: int | None = None
     id_utilisateur: int
+
+    @field_validator("photo")
+    @classmethod
+    def premiere_photo(cls, valeur):
+        return valeur.split(",")[0] if valeur else valeur
 
     model_config = {"from_attributes": True}    
 

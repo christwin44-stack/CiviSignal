@@ -426,9 +426,12 @@ def ajouter_photo(
     if extension is None:
         raise HTTPException(status_code=400, detail="Format non accepté (JPEG ou PNG)")
 
+    existantes = signalement.photos
+    if len(existantes) >= 3:
+        raise HTTPException(status_code=400, detail="3 photos maximum par signalement")
     nom = uuid.uuid4().hex + extension
     (DOSSIER_PHOTOS / nom).write_bytes(contenu)
-    signalement.photo = nom
+    signalement.photo = ",".join(existantes + [nom])
     db.commit()
     db.refresh(signalement)
     return signalement
